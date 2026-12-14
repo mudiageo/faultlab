@@ -1,0 +1,28 @@
+# Tasks (hard deadline Fri 18 Dec 8:45 AM WAT)
+
+| Done | ID  | Task                                                       | Needs | Target    |
+| ---- | --- | ---------------------------------------------------------- | ----- | --------- |
+| [ ]  | T01 | Repo, scripts, CI, flags, `.env.example`, deploy empty app | -     | 10 Dec    |
+| [ ]  | T02 | Circuit types and presets C1-C2                            | T01   | 10 Dec    |
+| [ ]  | T03 | Digital simulator with delays and tests                    | T02   | 11 Dec    |
+| [ ]  | T04 | Faults F1-F3, validity check                               | T03   | 11 Dec    |
+| [ ]  | T05 | Suspect counting and score                                 | T04   | 11 Dec    |
+| [ ]  | T06 | 2D view, probe, diagnosis                                  | T05   | 12 Dec    |
+| [ ]  | T07 | Levels, tutorial, Dexie, offline                           | T06   | 12 Dec    |
+| [ ]  | T08 | AI lab partner and fallback, 18+ gate                      | T06   | 12 Dec    |
+| [ ]  | T09 | 3D bench, view switch, 2D fallback                         | T06   | 13 Dec    |
+| [ ]  | T10 | Sequential circuits, race faults                           | T05   | 13 Dec    |
+| [ ]  | T11 | Logic analyzer                                             | T10   | 13 Dec    |
+| [ ]  | T12 | Analog engine, presets, F5-F6                              | T05   | 14 Dec    |
+| [ ]  | T13 | Oscilloscope                                               | T12   | 14 Dec    |
+| [ ]  | T14 | Server data, teacher sign-in, classes, assignments         | T07   | 14 Dec    |
+| [ ]  | T15 | Dashboard, replay, export                                  | T14   | 15 Dec    |
+| [ ]  | T16 | Custom builder, challenge links, skill map                 | T09   | 15 Dec    |
+| [ ]  | T17 | Live challenge, feedback drafts                            | T15   | 15 Dec    |
+| [ ]  | T18 | Freeze: hide unfinished, fix bugs, run TEST-PLAN           | all   | 15-16 Dec |
+| [ ]  | T19 | README, screenshots, disclosure                            | T18   | 16 Dec    |
+| [ ]  | T20 | HUMAN: record video, submit                                | T19   | 17 Dec    |
+
+## Log
+
+- 2026-12-10: Plan created. Next: T01.
