@@ -308,3 +308,158 @@ export const c2Mux2to1: CircuitPreset = {
     ],
   ),
 };
+
+// C2: 4:1 mux (D0,D1,D2,D3,S1,S0 -> Y)
+export const c2Mux4to1: CircuitPreset = {
+  id: "c2-mux-4to1",
+  label: "4:1 mux",
+  description: "Selects one of D0-D3 using S1/S0 (S1 is MSB).",
+  inputs: ["sw-d0", "sw-d1", "sw-d2", "sw-d3", "sw-s1", "sw-s0"],
+  outputs: ["lamp-y"],
+  circuit: makeCircuit(
+    "c2-mux-4to1",
+    "4:1 mux",
+    [
+      sw("sw-d0", "D0", 0, 0),
+      sw("sw-d1", "D1", 0, 70),
+      sw("sw-d2", "D2", 0, 140),
+      sw("sw-d3", "D3", 0, 210),
+      sw("sw-s1", "S1", 0, 300),
+      sw("sw-s0", "S0", 0, 370),
+      gateNot("not-s1", 140, 300),
+      gateNot("not-s0", 140, 370),
+      {
+        id: "and-d0-a",
+        type: "and",
+        pos: pos(320, 0),
+        pins: [
+          { id: "a", dir: "in" },
+          { id: "b", dir: "in" },
+          { id: "out", dir: "out" },
+        ],
+      },
+      {
+        id: "and-d0-b",
+        type: "and",
+        pos: pos(460, 0),
+        pins: [
+          { id: "a", dir: "in" },
+          { id: "b", dir: "in" },
+          { id: "out", dir: "out" },
+        ],
+      },
+      {
+        id: "and-d1-a",
+        type: "and",
+        pos: pos(320, 90),
+        pins: [
+          { id: "a", dir: "in" },
+          { id: "b", dir: "in" },
+          { id: "out", dir: "out" },
+        ],
+      },
+      {
+        id: "and-d1-b",
+        type: "and",
+        pos: pos(460, 90),
+        pins: [
+          { id: "a", dir: "in" },
+          { id: "b", dir: "in" },
+          { id: "out", dir: "out" },
+        ],
+      },
+      {
+        id: "and-d2-a",
+        type: "and",
+        pos: pos(320, 180),
+        pins: [
+          { id: "a", dir: "in" },
+          { id: "b", dir: "in" },
+          { id: "out", dir: "out" },
+        ],
+      },
+      {
+        id: "and-d2-b",
+        type: "and",
+        pos: pos(460, 180),
+        pins: [
+          { id: "a", dir: "in" },
+          { id: "b", dir: "in" },
+          { id: "out", dir: "out" },
+        ],
+      },
+      {
+        id: "and-d3-a",
+        type: "and",
+        pos: pos(320, 270),
+        pins: [
+          { id: "a", dir: "in" },
+          { id: "b", dir: "in" },
+          { id: "out", dir: "out" },
+        ],
+      },
+      {
+        id: "and-d3-b",
+        type: "and",
+        pos: pos(460, 270),
+        pins: [
+          { id: "a", dir: "in" },
+          { id: "b", dir: "in" },
+          { id: "out", dir: "out" },
+        ],
+      },
+      {
+        id: "or-01",
+        type: "or",
+        pos: pos(620, 60),
+        pins: [
+          { id: "a", dir: "in" },
+          { id: "b", dir: "in" },
+          { id: "out", dir: "out" },
+        ],
+      },
+      {
+        id: "or-23",
+        type: "or",
+        pos: pos(620, 220),
+        pins: [
+          { id: "a", dir: "in" },
+          { id: "b", dir: "in" },
+          { id: "out", dir: "out" },
+        ],
+      },
+      {
+        id: "or-y",
+        type: "or",
+        pos: pos(760, 140),
+        pins: [
+          { id: "a", dir: "in" },
+          { id: "b", dir: "in" },
+          { id: "out", dir: "out" },
+        ],
+      },
+      lamp("lamp-y", "Y", 920, 140),
+    ],
+    [
+      net("n-d0", ["sw-d0.out", "and-d0-b.b"], "D0"),
+      net("n-d1", ["sw-d1.out", "and-d1-b.b"], "D1"),
+      net("n-d2", ["sw-d2.out", "and-d2-b.b"], "D2"),
+      net("n-d3", ["sw-d3.out", "and-d3-b.b"], "D3"),
+      net("n-s1", ["sw-s1.out", "not-s1.in", "and-d2-a.a", "and-d3-a.a"], "S1"),
+      net("n-s0", ["sw-s0.out", "not-s0.in", "and-d1-a.b", "and-d3-a.b"], "S0"),
+      net("n-ns1", ["not-s1.out", "and-d0-a.a", "and-d1-a.a"], "NOT_S1"),
+      net("n-ns0", ["not-s0.out", "and-d0-a.b", "and-d2-a.b"], "NOT_S0"),
+      net("n-d0-sel", ["and-d0-a.out", "and-d0-b.a"], "D0_SEL"),
+      net("n-d1-sel", ["and-d1-a.out", "and-d1-b.a"], "D1_SEL"),
+      net("n-d2-sel", ["and-d2-a.out", "and-d2-b.a"], "D2_SEL"),
+      net("n-d3-sel", ["and-d3-a.out", "and-d3-b.a"], "D3_SEL"),
+      net("n-t0", ["and-d0-b.out", "or-01.a"], "T0"),
+      net("n-t1", ["and-d1-b.out", "or-01.b"], "T1"),
+      net("n-t2", ["and-d2-b.out", "or-23.a"], "T2"),
+      net("n-t3", ["and-d3-b.out", "or-23.b"], "T3"),
+      net("n-or01", ["or-01.out", "or-y.a"], "OR01"),
+      net("n-or23", ["or-23.out", "or-y.b"], "OR23"),
+      net("n-y", ["or-y.out", "lamp-y.in"], "Y"),
+    ],
+  ),
+};
