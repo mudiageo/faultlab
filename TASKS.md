@@ -2,7 +2,7 @@
 
 | Done | ID  | Task                                                       | Needs | Target    |
 | ---- | --- | ---------------------------------------------------------- | ----- | --------- |
-| [ ]  | T01 | Repo, scripts, CI, flags, `.env.example`, deploy empty app | -     | 10 Dec    |
+| [x]  | T01 | Repo, scripts, CI, flags, `.env.example`, deploy empty app | -     | 10 Dec    |
 | [ ]  | T02 | Circuit types and presets C1-C2                            | T01   | 10 Dec    |
 | [ ]  | T03 | Digital simulator with delays and tests                    | T02   | 11 Dec    |
 | [ ]  | T04 | Faults F1-F3, validity check                               | T03   | 11 Dec    |
@@ -26,3 +26,4 @@
 ## Log
 
 - 2026-12-10: Plan created. Next: T01.
+- 2026-12-14: T01 scaffolded (SvelteKit+Vite+ scripts, flags, SvelteKit env declarations/direct `$app/env/private` imports, CI via setup-vp, app shell). Checks/tests/build pass. Next: T02 circuit types + presets C1-C2. Known: adapter-auto warns on local build (deploy target handled by platform); `#lib` alias kept via Vite config.
