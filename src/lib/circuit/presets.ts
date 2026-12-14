@@ -214,3 +214,97 @@ export const c1Xnor: CircuitPreset = {
 };
 
 export const c1GatePresets = [c1And, c1Or, c1Not, c1Nand, c1Nor, c1Xor, c1Xnor] as const;
+
+// C2: half adder (A,B -> Sum, Carry)
+export const c2HalfAdder: CircuitPreset = {
+  id: "c2-half-adder",
+  label: "Half adder",
+  description: "Adds A and B into Sum and Carry.",
+  inputs: ["sw-a", "sw-b"],
+  outputs: ["lamp-sum", "lamp-carry"],
+  circuit: makeCircuit(
+    "c2-half-adder",
+    "Half adder",
+    [
+      sw("sw-a", "A", 0, 0),
+      sw("sw-b", "B", 0, 100),
+      gate2("xor-sum", "xor", 160, 10),
+      gate2("and-carry", "and", 160, 110),
+      lamp("lamp-sum", "SUM", 340, 10),
+      lamp("lamp-carry", "CARRY", 340, 110),
+    ],
+    [
+      net("n-a", ["sw-a.out", "xor-sum.a", "and-carry.a"], "A"),
+      net("n-b", ["sw-b.out", "xor-sum.b", "and-carry.b"], "B"),
+      net("n-sum", ["xor-sum.out", "lamp-sum.in"], "SUM"),
+      net("n-carry", ["and-carry.out", "lamp-carry.in"], "CARRY"),
+    ],
+  ),
+};
+
+// C2: full adder (A,B,Cin -> Sum, Cout)
+export const c2FullAdder: CircuitPreset = {
+  id: "c2-full-adder",
+  label: "Full adder",
+  description: "Adds A, B, and Cin into Sum and Cout.",
+  inputs: ["sw-a", "sw-b", "sw-cin"],
+  outputs: ["lamp-sum", "lamp-cout"],
+  circuit: makeCircuit(
+    "c2-full-adder",
+    "Full adder",
+    [
+      sw("sw-a", "A", 0, 0),
+      sw("sw-b", "B", 0, 80),
+      sw("sw-cin", "Cin", 0, 160),
+      gate2("xor1", "xor", 160, 30),
+      gate2("xor2", "xor", 320, 60),
+      gate2("and1", "and", 320, 150),
+      gate2("and2", "and", 320, 230),
+      gate2("or-cout", "or", 480, 190),
+      lamp("lamp-sum", "SUM", 500, 60),
+      lamp("lamp-cout", "COUT", 640, 190),
+    ],
+    [
+      net("n-a", ["sw-a.out", "xor1.a", "and2.a"], "A"),
+      net("n-b", ["sw-b.out", "xor1.b", "and2.b"], "B"),
+      net("n-axorb", ["xor1.out", "xor2.a", "and1.a"], "A_XOR_B"),
+      net("n-cin", ["sw-cin.out", "xor2.b", "and1.b"], "CIN"),
+      net("n-sum", ["xor2.out", "lamp-sum.in"], "SUM"),
+      net("n-and1", ["and1.out", "or-cout.a"], "AND1"),
+      net("n-and2", ["and2.out", "or-cout.b"], "AND2"),
+      net("n-cout", ["or-cout.out", "lamp-cout.in"], "COUT"),
+    ],
+  ),
+};
+
+// C2: 2:1 mux (A,B,S -> Y)  Y = S ? B : A
+export const c2Mux2to1: CircuitPreset = {
+  id: "c2-mux-2to1",
+  label: "2:1 mux",
+  description: "Selects A when S=0, or B when S=1.",
+  inputs: ["sw-a", "sw-b", "sw-s"],
+  outputs: ["lamp-y"],
+  circuit: makeCircuit(
+    "c2-mux-2to1",
+    "2:1 mux",
+    [
+      sw("sw-a", "A", 0, 0),
+      sw("sw-b", "B", 0, 90),
+      sw("sw-s", "S", 0, 180),
+      gateNot("not-s", 140, 180),
+      gate2("and-a", "and", 300, 20),
+      gate2("and-b", "and", 300, 140),
+      gate2("or-y", "or", 460, 80),
+      lamp("lamp-y", "Y", 620, 80),
+    ],
+    [
+      net("n-a", ["sw-a.out", "and-a.a"], "A"),
+      net("n-b", ["sw-b.out", "and-b.b"], "B"),
+      net("n-s", ["sw-s.out", "not-s.in", "and-b.a"], "S"),
+      net("n-ns", ["not-s.out", "and-a.b"], "NOT_S"),
+      net("n-and-a", ["and-a.out", "or-y.a"], "AND_A"),
+      net("n-and-b", ["and-b.out", "or-y.b"], "AND_B"),
+      net("n-y", ["or-y.out", "lamp-y.in"], "Y"),
+    ],
+  ),
+};
