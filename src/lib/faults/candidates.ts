@@ -1,8 +1,14 @@
 import type { Circuit, CircuitPreset, Fault } from "../circuit/types";
-import { TWO_INPUT_GATES, applyFault } from "./apply";
+import { RACE_TARGET_TYPES, TWO_INPUT_GATES, applyFault } from "./apply";
 import { firstDifference, faultSignature, outputTable, type ValidityOptions } from "./validity";
 
-/** Every F1-F3 fault that can be described for this circuit, valid or not. */
+function raceDelay(component: Circuit["components"][number]): number {
+  const raw = component.params?.delay;
+  const existing = typeof raw === "number" && Number.isFinite(raw) ? Math.max(0, raw) : 0;
+  return Math.max(12, existing * 4 + 8);
+}
+
+/** Every F1-F4 fault that can be described for this circuit, valid or not. */
 export function rawFaultCandidates(circuit: Circuit): Fault[] {
   const faults: Fault[] = [];
 
@@ -26,6 +32,24 @@ export function rawFaultCandidates(circuit: Circuit): Fault[] {
           label: `${component.type} becomes ${to}`,
         });
       }
+    }
+
+    const raceTarget = component.type as (typeof RACE_TARGET_TYPES)[number];
+    const sequentialTarget =
+      component.type === "srLatch" ||
+      component.type === "dff" ||
+      component.type === "jkff" ||
+      component.type === "counter2";
+    const hasExplicitDelay = typeof component.params?.delay === "number";
+    if (RACE_TARGET_TYPES.includes(raceTarget) && (sequentialTarget || hasExplicitDelay)) {
+      const delay = raceDelay(component);
+      faults.push({
+        id: `delay-${component.id}`,
+        kind: "delay",
+        target: component.id,
+        params: { ns: delay },
+        label: `Race delay: ${component.id} (${delay} ns)`,
+      });
     }
   }
 

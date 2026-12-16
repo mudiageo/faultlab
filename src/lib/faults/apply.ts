@@ -2,6 +2,16 @@ import type { Circuit, Component, Fault, Pin } from "../circuit/types";
 
 export const TWO_INPUT_GATES = ["and", "or", "nand", "nor", "xor", "xnor"] as const;
 
+/** Components that can show F4 by having their propagation delay changed. */
+export const RACE_TARGET_TYPES = [
+  ...TWO_INPUT_GATES,
+  "not",
+  "srLatch",
+  "dff",
+  "jkff",
+  "counter2",
+] as const;
+
 /** Deep copy so applying a fault never mutates the shipped preset. */
 export function cloneCircuit(circuit: Circuit): Circuit {
   return {
@@ -33,7 +43,7 @@ function findPin(circuit: Circuit, ref: string): Pin {
 
 /**
  * Apply one digital fault to a fresh copy of the circuit.
- * Supports F1 (sa0/sa1), F2 (open) and F3 (wrongGate).
+ * Supports F1 (sa0/sa1), F2 (open), F3 (wrongGate) and F4 (delay/race).
  */
 export function applyFault(circuit: Circuit, fault: Fault): Circuit {
   const copy = cloneCircuit(circuit);
@@ -65,6 +75,13 @@ export function applyFault(circuit: Circuit, fault: Fault): Circuit {
         throw new Error(`Wrong-gate fault needs a two-input component: ${component.id}`);
       }
       component.type = to;
+      break;
+    }
+    case "delay": {
+      const component = findComponent(copy, fault.target);
+      const raw = fault.params?.ns ?? fault.params?.to;
+      const delay = typeof raw === "number" && Number.isFinite(raw) ? Math.max(0, raw) : 12;
+      component.params = { ...component.params, delay };
       break;
     }
     default:

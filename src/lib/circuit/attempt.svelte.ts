@@ -96,12 +96,26 @@ export class LabAttempt {
     this.setInput(id, this.inputs[id] === 1 ? 0 : 1);
   }
 
-  /** Current value at a pin, component or net with the hidden fault applied. */
+  /**
+   * Current value at a pin, component or net with the hidden fault applied.
+   * Earlier probes are replayed so latches and flip-flops keep their history.
+   */
   readNode(node: string): LogicValue {
     const faulty = applyFault(this.preset.circuit, this.hiddenFault);
     const sim = new DigitalSimulator(faulty);
-    sim.setInputs(this.inputs, 0);
-    sim.settle();
+    let time = 0;
+    for (const observation of this.observations) {
+      sim.setInputs(
+        Object.fromEntries(
+          Object.entries(observation.inputs).map(([id, value]) => [id, toLogicValue(value)]),
+        ),
+        time,
+      );
+      time += 10;
+      sim.advanceTo(time - 1);
+    }
+    sim.setInputs(this.inputs, time);
+    sim.advanceTo(time + 9);
     return sim.read(node);
   }
 

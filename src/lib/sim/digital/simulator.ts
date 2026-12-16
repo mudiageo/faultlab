@@ -1,5 +1,12 @@
 import type { Circuit, Component, LogicValue, Pin } from "../../circuit/types";
-import { evaluateComponent, isDriver, toLogicValue, X } from "./logic";
+import {
+  evaluateComponent,
+  isClock,
+  isDriver,
+  isSequential,
+  toLogicValue,
+  X,
+} from "./logic";
 
 export type InputValues = Record<string, number | boolean | LogicValue>;
 
@@ -19,6 +26,8 @@ export type DigitalSample = { t: number; node: string; value: LogicValue };
 type PinRef = { component: Component; pin: Pin; ref: string; net?: string };
 type Reader = { component: Component; ref: string };
 type Event = { time: number; seq: number; pinRef: string; value: LogicValue };
+type SequentialState = { q: LogicValue; lastClock: LogicValue; count: number };
+type ClockState = { value: LogicValue; next: number; halfPeriod: number; outputRef: string };
 
 /**
  * Event-driven three-valued digital simulator.
@@ -39,6 +48,8 @@ export class DigitalSimulator {
   private readonly driverValues = new Map<string, LogicValue>();
   private readonly netValues = new Map<string, LogicValue>();
   private readonly forcedValues = new Map<string, LogicValue>();
+  private readonly sequentialState = new Map<string, SequentialState>();
+  private readonly clockState = new Map<string, ClockState>();
   private readonly affectedNets = new Set<string>();
   private queue: Event[] = [];
   private seq = 0;
@@ -85,6 +96,34 @@ export class DigitalSimulator {
         this.driverValues.set(ref, entry.pin.stuck ?? X);
       }
       this.netValues.set(net.id, this.resolveNet(net.id));
+    }
+
+    for (const component of circuit.components) {
+      if (isSequential(component)) {
+        const rawInitial = component.params?.initial;
+        const rawCount = component.params?.initialCount;
+        const count = typeof rawCount === "number" && Number.isFinite(rawCount)
+          ? ((Math.floor(rawCount) % 4) + 4) % 4
+          : 0;
+        this.sequentialState.set(component.id, {
+          q: rawInitial === undefined ? 0 : toLogicValue(rawInitial as number | LogicValue | boolean),
+          lastClock: 0,
+          count,
+        });
+      }
+      if (isClock(component)) {
+        const outputPin = component.pins.find((pin) => pin.dir === "out");
+        if (!outputPin) throw new Error(`Clock ${component.id} has no output pin`);
+        const rawPeriod = component.params?.period;
+        const period = typeof rawPeriod === "number" && Number.isFinite(rawPeriod) ? rawPeriod : 20;
+        const halfPeriod = Math.max(1, period / 2);
+        this.clockState.set(component.id, {
+          value: 0,
+          next: halfPeriod,
+          halfPeriod,
+          outputRef: `${component.id}.${outputPin.id}`,
+        });
+      }
     }
 
     // Constants (used internally by fault injection) and gates with no input
@@ -143,6 +182,7 @@ export class DigitalSimulator {
     if (time < this.now) {
       throw new Error(`Cannot rewind simulator (${time} < ${this.now})`);
     }
+    if (Number.isFinite(time)) this.scheduleClockEvents(time);
     let processed = 0;
     while (this.queue.length > 0 && this.queue[0].time <= time) {
       const nextTime = this.queue[0].time;
@@ -260,13 +300,107 @@ export class DigitalSimulator {
       const net = this.pinByRef.get(ref)?.net;
       return net ? (this.netValues.get(net) ?? X) : X;
     });
-    const value = evaluateComponent(component, inputs);
+    const outputPins = component.pins.filter((p) => p.dir === "out");
+    const values = this.outputValues(component, inputPins, inputs, outputPins);
     const delay = this.delayFor(component);
-    for (const pin of component.pins) {
-      if (pin.dir !== "out" || pin.stuck !== undefined) continue;
+    outputPins.forEach((pin, index) => {
+      if (pin.stuck !== undefined) return;
       const pinRef = `${component.id}.${pin.id}`;
-      if ((this.driverValues.get(pinRef) ?? X) === value) continue;
+      const value = values[index] ?? X;
+      if ((this.driverValues.get(pinRef) ?? X) === value) return;
       this.enqueue({ time: time + delay, pinRef, value });
+    });
+  }
+
+  private outputValues(
+    component: Component,
+    inputPins: Pin[],
+    inputs: LogicValue[],
+    outputPins: Pin[],
+  ): LogicValue[] {
+    if (isClock(component)) {
+      const value = this.clockState.get(component.id)?.value ?? 0;
+      return outputPins.map(() => value);
+    }
+    if (isSequential(component)) {
+      return this.evaluateSequential(component, inputPins, inputs, outputPins);
+    }
+    const value = evaluateComponent(component, inputs);
+    return outputPins.map(() => value);
+  }
+
+  private evaluateSequential(
+    component: Component,
+    inputPins: Pin[],
+    inputs: LogicValue[],
+    outputPins: Pin[],
+  ): LogicValue[] {
+    const state = this.sequentialState.get(component.id);
+    if (!state) return outputPins.map(() => X);
+    const input = (id: string): LogicValue => {
+      const index = inputPins.findIndex((pin) => pin.id === id);
+      return index >= 0 ? (inputs[index] ?? X) : X;
+    };
+    const complement = (value: LogicValue): LogicValue =>
+      value === X ? X : value === 1 ? 0 : 1;
+    const pair = (): LogicValue[] =>
+      outputPins.map((pin) =>
+        pin.id === "qn" || pin.id === "qbar" ? complement(state.q) : state.q,
+      );
+    const edge = (clock: LogicValue): boolean => {
+      const rising = clock === 1 && state.lastClock !== 1;
+      state.lastClock = clock;
+      return rising;
+    };
+
+    switch (component.type) {
+      case "srLatch": {
+        const s = input("s");
+        const r = input("r");
+        if (s === 1 && r === 0) state.q = 1;
+        else if (s === 0 && r === 1) state.q = 0;
+        else if (s === 1 && r === 1) state.q = X;
+        return pair();
+      }
+      case "dff": {
+        if (edge(input("clk") === X ? input("clock") : input("clk"))) {
+          state.q = input("d");
+        }
+        return pair();
+      }
+      case "jkff": {
+        if (edge(input("clk") === X ? input("clock") : input("clk"))) {
+          const j = input("j");
+          const k = input("k");
+          if (j === 1 && k === 0) state.q = 1;
+          else if (j === 0 && k === 1) state.q = 0;
+          else if (j === 1 && k === 1) state.q = complement(state.q);
+        }
+        return pair();
+      }
+      case "counter2": {
+        if (edge(input("clk") === X ? input("clock") : input("clk"))) {
+          state.count = (state.count + 1) % 4;
+        }
+        return outputPins.map((pin) =>
+          pin.id === "q1" ? (((state.count >> 1) & 1) as LogicValue) : ((state.count & 1) as LogicValue),
+        );
+      }
+      default:
+        return outputPins.map(() => X);
+    }
+  }
+
+  private scheduleClockEvents(until: number): void {
+    const limit = Math.min(until, this.options.maxTime);
+    for (const state of this.clockState.values()) {
+      while (state.next <= limit) {
+        const time = state.next;
+        const value: LogicValue = state.value === 1 ? 0 : 1;
+        state.value = value;
+        state.next += state.halfPeriod;
+        this.enqueue({ time, pinRef: state.outputRef, value });
+      }
     }
   }
 

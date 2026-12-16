@@ -25,6 +25,17 @@ describe("levels", () => {
     }
   });
 
+  it("ships sequential levels including a race fault", () => {
+    const ids = levels.map((level) => level.id);
+    expect(ids).toEqual(
+      expect.arrayContaining(["l11-sr-latch", "l12-dff", "l13-jkff", "l14-counter"]),
+    );
+    const raceLevel = getLevel("l14-counter");
+    expect(raceLevel).toBeTruthy();
+    const attempt = new LabAttempt(raceLevel!.preset, { faultIndex: raceLevel!.faultIndex });
+    expect(attempt.hiddenFault.kind).toBe("delay");
+  });
+
   it("unlocks levels in order", () => {
     expect(isLevelUnlocked(levels, {}, levels[0].id)).toBe(true);
     expect(isLevelUnlocked(levels, {}, levels[1].id)).toBe(false);

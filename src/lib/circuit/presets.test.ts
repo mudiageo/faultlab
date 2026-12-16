@@ -10,6 +10,11 @@ import {
   c2Mux4to1,
   c2Presets,
   c2RippleAdder4,
+  c3Counter2,
+  c3Dff,
+  c3Jkff,
+  c3Presets,
+  c3SrLatch,
 } from "./presets";
 
 function assertValidPreset(preset: { id: string; inputs: string[]; outputs: string[]; circuit: { version: number; kind: string; components: { id: string; pins: { id: string }[] }[]; nets: { id: string; pins: string[] }[] } }) {
@@ -89,10 +94,37 @@ describe("C2 presets", () => {
   });
 });
 
+describe("C3 presets", () => {
+  it("includes the required sequential circuits", () => {
+    const ids = c3Presets.map((preset) => preset.id).sort();
+    expect(ids).toEqual([
+      "c3-counter-2",
+      "c3-dff",
+      "c3-jkff",
+      "c3-sr-latch",
+    ]);
+  });
+
+  it("are structurally valid", () => {
+    for (const preset of c3Presets) assertValidPreset(preset);
+  });
+
+  it("has expected IO shapes", () => {
+    expect(c3SrLatch.inputs).toHaveLength(2);
+    expect(c3SrLatch.outputs).toHaveLength(2);
+    expect(c3Dff.inputs).toHaveLength(1);
+    expect(c3Dff.outputs).toHaveLength(2);
+    expect(c3Jkff.inputs).toHaveLength(2);
+    expect(c3Jkff.outputs).toHaveLength(2);
+    expect(c3Counter2.inputs).toHaveLength(0);
+    expect(c3Counter2.outputs).toHaveLength(2);
+  });
+});
+
 describe("preset registry", () => {
   it("exports all presets with unique ids", () => {
     const ids = allPresets.map((p) => p.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(allPresets.length).toBe(c1GatePresets.length + c2Presets.length);
+    expect(allPresets.length).toBe(c1GatePresets.length + c2Presets.length + c3Presets.length);
   });
 });

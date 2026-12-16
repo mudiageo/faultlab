@@ -69,10 +69,14 @@ describe("applyFault", () => {
     });
   });
 
-  it("rejects unsupported or incompatible faults", () => {
-    expect(() => applyFault(c1And.circuit, { id: "bad", kind: "delay", target: "g1" })).toThrow(
-      /Unsupported digital fault/,
-    );
+  it("applies F4 delay and rejects incompatible faults", () => {
+    const race = applyFault(c1And.circuit, {
+      id: "race",
+      kind: "delay",
+      target: "g1",
+      params: { ns: 12 },
+    });
+    expect(race.components.find((component) => component.id === "g1")?.params?.delay).toBe(12);
     expect(() =>
       applyFault(c1And.circuit, {
         id: "bad",

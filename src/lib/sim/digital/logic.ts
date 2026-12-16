@@ -32,16 +32,35 @@ export function xor(values: LogicValue[]): LogicValue {
   return values.reduce<number>((acc, v) => acc ^ (v as number), 0) as LogicValue;
 }
 
-const GATE_TYPES = new Set(["and", "or", "not", "nand", "nor", "xor", "xnor"]);
+export const GATE_TYPES = new Set(["and", "or", "not", "nand", "nor", "xor", "xnor"]);
+
+/** Stateful sequential primitives handled directly by the simulator. */
+export const SEQUENTIAL_TYPES = new Set(["srLatch", "dff", "jkff", "counter2"]);
+
+/** Free-running clock source with a configurable period. */
+export const CLOCK_TYPE = "clock";
 
 /** Internal driver used by fault injection and tests; not a user-facing component. */
 export function isConstant(component: Component): boolean {
   return component.type === "const";
 }
 
+export function isSequential(component: Component): boolean {
+  return SEQUENTIAL_TYPES.has(component.type);
+}
+
+export function isClock(component: Component): boolean {
+  return component.type === CLOCK_TYPE;
+}
+
 /** True when this component can drive a digital output. */
 export function isDriver(component: Component): boolean {
-  return GATE_TYPES.has(component.type) || isConstant(component);
+  return (
+    GATE_TYPES.has(component.type) ||
+    isConstant(component) ||
+    isSequential(component) ||
+    isClock(component)
+  );
 }
 
 /**

@@ -1,4 +1,4 @@
-import type { Circuit, CircuitPreset, Component, Net } from "./types";
+import type { Circuit, CircuitPreset, Component, Net, Pin } from "./types";
 
 const pos = (x: number, y: number) => ({ x, y });
 
@@ -49,6 +49,28 @@ function lamp(id: string, label: string, x: number, y: number): Component {
     label,
     pos: pos(x, y),
     pins: [{ id: "in", dir: "in", label }],
+  };
+}
+
+function sequential(
+  id: string,
+  type: "srLatch" | "dff" | "jkff" | "counter2",
+  pins: Pin[],
+  x: number,
+  y: number,
+  params?: Component["params"],
+): Component {
+  return { id, type, pos: pos(x, y), pins, params };
+}
+
+function clock(id: string, label: string, x: number, y: number, period = 10): Component {
+  return {
+    id,
+    type: "clock",
+    label,
+    pos: pos(x, y),
+    pins: [{ id: "out", dir: "out", label: "CLK" }],
+    params: { period },
   };
 }
 
@@ -574,4 +596,155 @@ export const c2RippleAdder4: CircuitPreset = {
 };
 
 export const c2Presets = [c2HalfAdder, c2FullAdder, c2Mux2to1, c2Mux4to1, c2Decoder2to4, c2RippleAdder4] as const;
-export const allPresets = [...c1GatePresets, ...c2Presets] as const;
+
+// C3: sequential circuits. Clock sources run at ten time units per period.
+export const c3SrLatch: CircuitPreset = {
+  id: "c3-sr-latch",
+  label: "SR latch",
+  description: "Active-high SR latch: set, reset and hold; S=R=1 is invalid.",
+  inputs: ["sw-s", "sw-r"],
+  outputs: ["lamp-q", "lamp-qbar"],
+  circuit: makeCircuit(
+    "c3-sr-latch",
+    "SR latch",
+    [
+      sw("sw-s", "S", 0, 0),
+      sw("sw-r", "R", 0, 80),
+      sequential(
+        "sr",
+        "srLatch",
+        [
+          { id: "s", dir: "in", label: "S" },
+          { id: "r", dir: "in", label: "R" },
+          { id: "q", dir: "out", label: "Q" },
+          { id: "qn", dir: "out", label: "QBAR" },
+        ],
+        160,
+        40,
+        { initial: 0 },
+      ),
+      lamp("lamp-q", "Q", 320, 20),
+      lamp("lamp-qbar", "QBAR", 320, 80),
+    ],
+    [
+      net("n-s", ["sw-s.out", "sr.s"], "S"),
+      net("n-r", ["sw-r.out", "sr.r"], "R"),
+      net("n-q", ["sr.q", "lamp-q.in"], "Q"),
+      net("n-qbar", ["sr.qn", "lamp-qbar.in"], "QBAR"),
+    ],
+  ),
+};
+
+export const c3Dff: CircuitPreset = {
+  id: "c3-dff",
+  label: "D flip-flop",
+  description: "D is captured only on the rising clock edge; QBAR is the inverse of Q.",
+  inputs: ["sw-d"],
+  outputs: ["lamp-q", "lamp-qbar"],
+  circuit: makeCircuit(
+    "c3-dff",
+    "D flip-flop",
+    [
+      sw("sw-d", "D", 0, 0),
+      clock("clk", "CLK", 0, 90),
+      sequential(
+        "dff",
+        "dff",
+        [
+          { id: "d", dir: "in", label: "D" },
+          { id: "clk", dir: "in", label: "CLK" },
+          { id: "q", dir: "out", label: "Q" },
+          { id: "qn", dir: "out", label: "QBAR" },
+        ],
+        170,
+        40,
+        { initial: 0 },
+      ),
+      lamp("lamp-q", "Q", 340, 20),
+      lamp("lamp-qbar", "QBAR", 340, 80),
+    ],
+    [
+      net("n-d", ["sw-d.out", "dff.d"], "D"),
+      net("n-clk", ["clk.out", "dff.clk"], "CLK"),
+      net("n-q", ["dff.q", "lamp-q.in"], "Q"),
+      net("n-qbar", ["dff.qn", "lamp-qbar.in"], "QBAR"),
+    ],
+  ),
+};
+
+export const c3Jkff: CircuitPreset = {
+  id: "c3-jkff",
+  label: "JK flip-flop",
+  description: "JK holds, sets, resets or toggles on the rising clock edge.",
+  inputs: ["sw-j", "sw-k"],
+  outputs: ["lamp-q", "lamp-qbar"],
+  circuit: makeCircuit(
+    "c3-jkff",
+    "JK flip-flop",
+    [
+      sw("sw-j", "J", 0, 0),
+      sw("sw-k", "K", 0, 70),
+      clock("clk", "CLK", 0, 140),
+      sequential(
+        "jk",
+        "jkff",
+        [
+          { id: "j", dir: "in", label: "J" },
+          { id: "k", dir: "in", label: "K" },
+          { id: "clk", dir: "in", label: "CLK" },
+          { id: "q", dir: "out", label: "Q" },
+          { id: "qn", dir: "out", label: "QBAR" },
+        ],
+        170,
+        50,
+        { initial: 0 },
+      ),
+      lamp("lamp-q", "Q", 350, 30),
+      lamp("lamp-qbar", "QBAR", 350, 90),
+    ],
+    [
+      net("n-j", ["sw-j.out", "jk.j"], "J"),
+      net("n-k", ["sw-k.out", "jk.k"], "K"),
+      net("n-clk", ["clk.out", "jk.clk"], "CLK"),
+      net("n-q", ["jk.q", "lamp-q.in"], "Q"),
+      net("n-qbar", ["jk.qn", "lamp-qbar.in"], "QBAR"),
+    ],
+  ),
+};
+
+export const c3Counter2: CircuitPreset = {
+  id: "c3-counter-2",
+  label: "2-bit counter",
+  description: "Counts 00, 01, 10, 11, 00 on successive rising clock edges.",
+  inputs: [],
+  outputs: ["lamp-q1", "lamp-q0"],
+  circuit: makeCircuit(
+    "c3-counter-2",
+    "2-bit counter",
+    [
+      clock("clk", "CLK", 0, 40),
+      sequential(
+        "counter",
+        "counter2",
+        [
+          { id: "clk", dir: "in", label: "CLK" },
+          { id: "q1", dir: "out", label: "Q1" },
+          { id: "q0", dir: "out", label: "Q0" },
+        ],
+        170,
+        40,
+        { initialCount: 0 },
+      ),
+      lamp("lamp-q1", "Q1", 340, 10),
+      lamp("lamp-q0", "Q0", 340, 70),
+    ],
+    [
+      net("n-clk", ["clk.out", "counter.clk"], "CLK"),
+      net("n-q1", ["counter.q1", "lamp-q1.in"], "Q1"),
+      net("n-q0", ["counter.q0", "lamp-q0.in"], "Q0"),
+    ],
+  ),
+};
+
+export const c3Presets = [c3SrLatch, c3Dff, c3Jkff, c3Counter2] as const;
+export const allPresets = [...c1GatePresets, ...c2Presets, ...c3Presets] as const;

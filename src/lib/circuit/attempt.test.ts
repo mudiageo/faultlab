@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { c1And } from "./presets";
+import { c1And, c3Dff } from "./presets";
 import { LabAttempt } from "./attempt.svelte.ts";
 import { containsFault } from "../scoring/suspects";
 
@@ -54,5 +54,14 @@ describe("LabAttempt", () => {
     expect(attempt.candidateTargets()).toContain("g1.out");
     expect(attempt.candidateTargets()).toContain("lamp-out.in");
     expect(attempt.candidateKinds()).toEqual(expect.arrayContaining(["sa0", "sa1", "open", "wrongGate"]));
+  });
+
+  it("replays input history when probing a sequential circuit", () => {
+    const attempt = new LabAttempt(c3Dff, { faultIndex: 6 });
+    expect(attempt.hiddenFault.id).toBe("sa0-dff.d");
+    attempt.setInput("sw-d", 1);
+    expect(attempt.readNode("lamp-q")).toBe(0);
+    attempt.probe("lamp-q");
+    expect(containsFault(attempt.remaining, attempt.hiddenFault.id)).toBe(true);
   });
 });

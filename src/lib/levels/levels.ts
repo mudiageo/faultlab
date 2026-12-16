@@ -10,6 +10,10 @@ import {
   c2FullAdder,
   c2HalfAdder,
   c2Mux2to1,
+  c3Counter2,
+  c3Dff,
+  c3Jkff,
+  c3SrLatch,
 } from "../circuit/presets";
 
 export type Level = {
@@ -114,6 +118,42 @@ export const levels: Level[] = [
     faultIndex: 0,
     prompt: "The select line chooses which input reaches Y. Find the broken path.",
     skills: ["mux", "stuck-at"],
+    probeLimit: 8,
+  },
+  {
+    id: "l11-sr-latch",
+    title: "11. SR latch",
+    preset: c3SrLatch,
+    faultIndex: 18,
+    prompt: "Set and reset behave differently now. Remember that S=R=1 is invalid.",
+    skills: ["latch", "sequential", "delay"],
+    probeLimit: 8,
+  },
+  {
+    id: "l12-dff",
+    title: "12. D flip-flop",
+    preset: c3Dff,
+    faultIndex: 6,
+    prompt: "D should only be captured on a rising clock edge. Probe the stored state.",
+    skills: ["flip-flop", "clock", "stuck-at"],
+    probeLimit: 8,
+  },
+  {
+    id: "l13-jkff",
+    title: "13. JK flip-flop",
+    preset: c3Jkff,
+    faultIndex: 19,
+    prompt: "Hold, set, reset and toggle: which stored output is wrong?",
+    skills: ["flip-flop", "clock", "stuck-at"],
+    probeLimit: 8,
+  },
+  {
+    id: "l14-counter",
+    title: "14. 2-bit counter and race",
+    preset: c3Counter2,
+    faultIndex: 8,
+    prompt: "The count sequence slips. A propagation delay can be the culprit.",
+    skills: ["counter", "clock", "delay"],
     probeLimit: 8,
   },
 ];
