@@ -1,8 +1,24 @@
 import { LabAttempt, type DiagnosisChoice, type LabMode } from '#lib/circuit/attempt.svelte.ts';
-import type { CircuitPreset, Fault, LogicValue } from '#lib/circuit/types';
-import { c1GatePresets, c2HalfAdder } from '#lib/circuit/presets';
-
-export const labPresets: CircuitPreset[] = [...c1GatePresets, c2HalfAdder];
+import type { Fault, LogicValue } from '#lib/circuit/types';
+import {
+	getLevel,
+	levels,
+	tutorialLevelId,
+	type Level
+} from '#lib/levels/levels.ts';
+import {
+	completedCount as countCompleted,
+	isLevelUnlocked,
+	nextLevel,
+	recordResult,
+	type LevelProgress
+} from '#lib/levels/progress.ts';
+import { tutorialSteps } from '#lib/levels/tutorial.ts';
+import {
+	addAttempt,
+	loadProgress as loadStoredProgress,
+	saveProgress
+} from '#lib/db/local.ts';
 
 function defaultTarget(attempt: LabAttempt): string {
 	return attempt.candidateTargets()[0] ?? '';
@@ -13,16 +29,37 @@ function defaultKind(attempt: LabAttempt): Fault['kind'] {
 }
 
 export class LabStore {
-	presetId = $state(labPresets[0].id);
+	levelId = $state(tutorialLevelId);
+	progress = $state<LevelProgress>({});
+	startedAt = $state(Date.now());
+	tutorialStep = $state(0);
 	mode = $state<LabMode>('practice');
-	attempt = $state<LabAttempt>(new LabAttempt(labPresets[0], { mode: 'practice' }));
+	attempt = $state<LabAttempt>(
+		new LabAttempt(levels[0]!.preset, {
+			mode: 'practice',
+			faultIndex: levels[0]!.faultIndex
+		})
+	);
 	selectedNode = $state<string | null>(null);
 	predictionChoice = $state<'none' | LogicValue>('none');
 	guessTarget = $state('');
 	guessKind = $state<Fault['kind']>('sa0');
 	guessTo = $state('');
 
-	preset = $derived.by(() => labPresets.find((preset) => preset.id === this.presetId) ?? labPresets[0]);
+	level = $derived(getLevel(this.levelId) ?? levels[0]!);
+	unlockedLevelIds = $derived.by(() =>
+		levels
+			.filter((level) => isLevelUnlocked(levels, this.progress, level.id))
+			.map((level) => level.id)
+	);
+	completedCount = $derived(countCompleted(levels, this.progress));
+	progressSummary = $derived.by(() => ({
+		completed: countCompleted(levels, this.progress),
+		total: levels.length,
+		next: nextLevel(levels, this.progress)
+	}));
+	tutorialStepData = $derived(tutorialSteps[this.tutorialStep] ?? tutorialSteps[0]!);
+	tutorialStepCount = $derived(tutorialSteps.length);
 	suspectCount = $derived(this.attempt.suspectCount);
 	probeCount = $derived(this.attempt.probeCount);
 	score = $derived(this.attempt.done ? this.attempt.score() : null);
@@ -32,27 +69,69 @@ export class LabStore {
 
 	constructor() {
 		this.start();
+		if (typeof window !== 'undefined') {
+			void this.loadProgress();
+		}
+	}
+
+	async loadProgress(): Promise<void> {
+		try {
+			const stored = await loadStoredProgress();
+			const loaded: LevelProgress = {};
+			for (const entry of stored) {
+				loaded[entry.levelId] = {
+					completed: entry.completed,
+					bestScore: entry.bestScore,
+					attempts: entry.attempts,
+					updatedAt: entry.updatedAt
+				};
+			}
+			const merged: LevelProgress = { ...loaded };
+			for (const [id, current] of Object.entries(this.progress)) {
+				const previous = merged[id];
+				merged[id] = previous
+					? {
+							completed: previous.completed || current.completed,
+							bestScore: Math.max(previous.bestScore, current.bestScore),
+							attempts: Math.max(previous.attempts, current.attempts),
+							updatedAt: Math.max(previous.updatedAt, current.updatedAt)
+						}
+					: current;
+			}
+			this.progress = merged;
+		} catch {
+			// Device storage is optional; the lab still works in memory.
+		}
 	}
 
 	start(): void {
-		const preset = this.preset;
-		this.attempt = new LabAttempt(preset, { mode: this.mode });
-		this.selectedNode = null;
-		this.predictionChoice = 'none';
-		this.guessTarget = defaultTarget(this.attempt);
-		this.guessKind = defaultKind(this.attempt);
-		this.guessTo = '';
+		this.startedAt = Date.now();
+		this.applyAttempt(
+			new LabAttempt(this.level.preset, {
+				mode: this.mode,
+				faultIndex: this.level.faultIndex
+			})
+		);
 	}
 
-	selectPreset(id: string): void {
-		if (!labPresets.some((preset) => preset.id === id)) return;
-		this.presetId = id;
+	selectLevel(id: string): void {
+		const level: Level | undefined = getLevel(id);
+		if (!level || !this.unlockedLevelIds.includes(id)) return;
+		this.levelId = id;
 		this.start();
 	}
 
 	setMode(mode: LabMode): void {
 		this.mode = mode;
 		this.start();
+	}
+
+	previousTutorialStep(): void {
+		this.tutorialStep = Math.max(0, this.tutorialStep - 1);
+	}
+
+	nextTutorialStep(): void {
+		this.tutorialStep = Math.min(this.tutorialStepCount - 1, this.tutorialStep + 1);
 	}
 
 	toggleInput(id: string): void {
@@ -84,9 +163,52 @@ export class LabStore {
 			choice.to = this.guessTo;
 		}
 		this.attempt.guess(choice);
+		if (this.attempt.done) {
+			void this.persistResult(this.attempt, this.levelId, this.startedAt);
+		}
 	}
 
 	reset(): void {
 		this.start();
+	}
+
+	private applyAttempt(attempt: LabAttempt): void {
+		this.attempt = attempt;
+		this.selectedNode = null;
+		this.predictionChoice = 'none';
+		this.guessTarget = defaultTarget(attempt);
+		this.guessKind = defaultKind(attempt);
+		this.guessTo = '';
+	}
+
+	private async persistResult(
+		attempt: LabAttempt,
+		levelId: string,
+		startedAt: number
+	): Promise<void> {
+		const score = attempt.score().total;
+		const finishedAt = Date.now();
+		const events = $state.snapshot(attempt.observations);
+		let storageFailed = false;
+
+		try {
+			await addAttempt({ levelId, startedAt, finishedAt, events, score });
+		} catch {
+			storageFailed = true;
+		}
+
+		this.progress = recordResult(this.progress, levelId, score, finishedAt);
+		const entry = this.progress[levelId];
+		if (entry) {
+			try {
+				await saveProgress({ levelId, ...entry });
+			} catch {
+				storageFailed = true;
+			}
+		}
+
+		if (storageFailed) {
+			attempt.message += ' Progress could not be saved on this device.';
+		}
 	}
 }

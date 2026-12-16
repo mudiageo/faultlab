@@ -60,5 +60,8 @@
       "version": "12.29.0",
       "onFail": "download"
     }
+  },
+  "dependencies": {
+    "dexie": "^4.4.7"
   }
 }

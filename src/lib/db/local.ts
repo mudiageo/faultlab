@@ -1,0 +1,65 @@
+import Dexie, { type Table } from "dexie";
+
+export type StoredAttempt = {
+  id?: number;
+  levelId: string;
+  startedAt: number;
+  finishedAt?: number;
+  events: unknown[];
+  score?: number;
+  synced: boolean;
+};
+
+export type StoredProgress = {
+  levelId: string;
+  completed: boolean;
+  bestScore: number;
+  attempts: number;
+  updatedAt: number;
+};
+
+/** Device-only store. Server sync is added with teacher features in T14. */
+export class FaultLabDB extends Dexie {
+  attempts!: Table<StoredAttempt, number>;
+  progress!: Table<StoredProgress, string>;
+
+  constructor() {
+    super("faultlab");
+    this.version(1).stores({
+      attempts: "++id, levelId, finishedAt, synced",
+      progress: "levelId, completed, bestScore",
+    });
+  }
+}
+
+let instance: FaultLabDB | null = null;
+
+/** Returns null during SSR or when IndexedDB is unavailable. */
+export function localDb(): FaultLabDB | null {
+  if (typeof indexedDB === "undefined") return null;
+  instance ??= new FaultLabDB();
+  return instance;
+}
+
+export async function addAttempt(
+  attempt: Omit<StoredAttempt, "id" | "synced">,
+): Promise<number | null> {
+  const db = localDb();
+  return db ? db.attempts.add({ ...attempt, synced: false }) : null;
+}
+
+export async function saveProgress(progress: StoredProgress): Promise<void> {
+  await localDb()?.progress.put(progress);
+}
+
+export async function loadProgress(): Promise<StoredProgress[]> {
+  return (await localDb()?.progress.toArray()) ?? [];
+}
+
+export async function unsyncedAttempts(): Promise<StoredAttempt[]> {
+  return (await localDb()?.attempts.where("synced").equals(0).toArray()) ?? [];
+}
+
+export async function markAttemptSynced(id: number): Promise<void> {
+  await localDb()?.attempts.update(id, { synced: true });
+}
