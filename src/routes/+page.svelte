@@ -1,16 +1,46 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, type Component } from 'svelte';
 	import { LabStore } from '#lib/circuit/labStore.svelte';
 	import { levels } from '#lib/levels/levels.ts';
 	import { flags } from '#lib/flags';
 	import { AGE_GATE_KEY, isAgeConfirmed } from '#lib/ai/ageGate.ts';
+	import { supportsWebGL } from '#lib/views/bench3d/capability.ts';
 	import SchematicView from '#lib/views/schematic/SchematicView.svelte';
 	import DiagnosisPanel from '#lib/views/schematic/DiagnosisPanel.svelte';
 	import AgeGate from '#lib/views/ai/AgeGate.svelte';
 	import AiPartnerPanel from '#lib/views/ai/AiPartnerPanel.svelte';
 
+	type BenchViewComponent = Component<{
+		store: LabStore;
+		onfallback: (reason: string) => void;
+	}>;
+
 	const store = new LabStore();
 	let ageConfirmed = $state(false);
+	let view = $state<'3d' | '2d'>('2d');
+	let force2d = $state(false);
+	let fallbackReason = $state('');
+	let BenchView = $state<BenchViewComponent | null>(null);
+	let loadingBench = false;
+
+	function fallbackTo2d(reason: string): void {
+		force2d = true;
+		fallbackReason = reason;
+		view = '2d';
+	}
+
+	async function ensureBenchView(): Promise<void> {
+		if (BenchView || loadingBench) return;
+		loadingBench = true;
+		try {
+			const mod = await import('#lib/views/bench3d/Bench3dView.svelte');
+			BenchView = mod.default as BenchViewComponent;
+		} catch {
+			fallbackTo2d('3D view could not load; using the 2D schematic.');
+		} finally {
+			loadingBench = false;
+		}
+	}
 
 	onMount(() => {
 		try {
@@ -18,7 +48,16 @@
 		} catch {
 			ageConfirmed = false;
 		}
+
+		if (flags.bench3d && supportsWebGL()) {
+			view = '3d';
+			void ensureBenchView();
+		} else if (flags.bench3d) {
+			fallbackTo2d('WebGL is unavailable; using the 2D schematic.');
+		}
 	});
+
+
 
 	function confirmAge(): void {
 		try {
@@ -37,10 +76,22 @@
 		const value = (event.currentTarget as HTMLSelectElement).value;
 		if (value === 'practice' || value === 'test') store.setMode(value);
 	}
+
+	function handleViewChange(event: Event): void {
+		const value = (event.currentTarget as HTMLSelectElement).value;
+		if (value === '2d') {
+			view = '2d';
+			return;
+		}
+		if (value === '3d' && !force2d && flags.bench3d) {
+			view = '3d';
+			void ensureBenchView();
+		}
+	}
 </script>
 
 <svelte:head>
-	<title>FaultLab — 2D lab</title>
+	<title>FaultLab — {view === '3d' ? '3D lab' : '2D lab'}</title>
 </svelte:head>
 
 <main class="app-shell">
@@ -72,11 +123,25 @@
 			</select>
 		</div>
 
+		{#if flags.bench3d}
+			<div class="control-field">
+				<label class="control-label" for="view-select">View</label>
+				<select id="view-select" class="control" value={view} onchange={handleViewChange}>
+					<option value="3d" disabled={force2d}>3D bench</option>
+					<option value="2d">2D schematic</option>
+				</select>
+			</div>
+		{/if}
+
 		<div class="control-actions">
 			<button type="button" class="action-button primary" onclick={() => store.start()}>Start / Apply</button>
 			<button type="button" class="action-button" onclick={() => store.reset()}>Reset attempt</button>
 		</div>
 	</section>
+
+	{#if flags.bench3d && fallbackReason}
+		<p class="fallback-note" role="status">{fallbackReason}</p>
+	{/if}
 
 	{#if flags.aiPartner}
 		<AgeGate confirmed={ageConfirmed} onconfirm={confirmAge} />
@@ -122,7 +187,17 @@
 
 	<div class="workspace">
 		<div class="workspace-main">
-			<SchematicView {store} />
+			{#if view === '3d' && flags.bench3d && !force2d}
+				{#if BenchView}
+					<BenchView {store} onfallback={fallbackTo2d} />
+				{:else}
+					<section class="loading-panel" aria-label="Loading 3D bench">
+						<p>Loading 3D bench…</p>
+					</section>
+				{/if}
+			{:else}
+				<SchematicView {store} />
+			{/if}
 		</div>
 		<div class="workspace-side">
 			<DiagnosisPanel {store} />
@@ -224,6 +299,15 @@
 		color: #fff;
 	}
 	.action-button.primary:hover:enabled { background: #145f57; }
+	.fallback-note {
+		margin: 0.85rem 0 0;
+		padding: 0.75rem 0.9rem;
+		border-radius: 0.65rem;
+		border: 1px solid #d8c68a;
+		background: #fff9df;
+		color: #5a4a12;
+		line-height: 1.45;
+	}
 	.level-info {
 		margin-top: 0.9rem;
 		display: grid;
@@ -260,14 +344,32 @@
 	.tutorial-head {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.4rem 0.8rem;
-		align-items: baseline;
 		justify-content: space-between;
+		gap: 0.5rem;
+		align-items: baseline;
+		margin-bottom: 0.35rem;
 	}
-	.tutorial h2 { margin: 0; font-size: 1.1rem; color: #16342f; }
-	.tutorial h3 { margin: 0.75rem 0 0.3rem; font-size: 0.98rem; color: #1f3f3a; }
-	.tutorial .tutorial-body { margin: 0; color: #35514c; line-height: 1.5; }
-	.step-count { font-size: 0.85rem; font-weight: 700; color: #4b6a64; }
+	.tutorial h2 {
+		margin: 0;
+		font-size: 1rem;
+		color: #16342f;
+	}
+	.tutorial h3 {
+		margin: 0.25rem 0 0.35rem;
+		font-size: 1rem;
+		color: #1f3f3a;
+	}
+	.step-count {
+		font-size: 0.82rem;
+		color: #56706a;
+		font-weight: 700;
+	}
+	.tutorial-body {
+		margin: 0;
+		color: #35514c;
+		line-height: 1.55;
+		max-width: 52rem;
+	}
 	.tutorial-actions {
 		display: flex;
 		flex-wrap: wrap;
@@ -281,23 +383,44 @@
 		margin-top: 1rem;
 		align-items: start;
 	}
-	.workspace-main, .workspace-side { min-width: 0; }
-
+	.workspace-main,
+	.workspace-side {
+		min-width: 0;
+	}
+	.workspace-side {
+		display: grid;
+		gap: 1rem;
+	}
+	.loading-panel {
+		padding: 1rem;
+		background: #fbfdfc;
+		border: 1px solid #c9d8d2;
+		border-radius: 0.9rem;
+		color: #35514c;
+	}
 	@media (min-width: 900px) {
-		.app-shell { padding: 1.5rem 1.5rem 3rem; }
 		.controls {
-			grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+			grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 0.8fr) auto;
 			align-items: end;
 		}
 		.workspace {
-			grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+			grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
 		}
 	}
-	@media (prefers-reduced-motion: reduce) {
-		.action-button { transition: none; }
+	@media (min-width: 900px) and (max-width: 1120px) {
+		.controls {
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		}
 	}
-	:global(body) {
-		margin: 0;
-		background: #e9efec;
+	@media (max-width: 420px) {
+		.app-shell { padding: 0.75rem 0.75rem 2rem; }
+		.controls, .tutorial { padding: 0.85rem; }
+		.action-button { width: 100%; }
+		.control-actions { flex-direction: column; align-items: stretch; }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		* {
+			scroll-behavior: auto;
+		}
 	}
 </style>

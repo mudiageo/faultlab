@@ -3,9 +3,9 @@ export const flags = {
   practiceMode: true,
   scoring: true,
   twoDView: true,
+  bench3d: true,
 
   // In progress / gated until ready
-  bench3d: false,
   analog: false,
   aiPartner: true,
   teacherMode: false,

@@ -3,7 +3,7 @@ import { flags } from "./index";
 
 describe("feature flags", () => {
   it("keeps unfinished features off by default", () => {
-    expect(flags.bench3d).toBe(false);
+    expect(flags.bench3d).toBe(true);
     expect(flags.analog).toBe(false);
     expect(flags.aiPartner).toBe(true);
     expect(flags.teacherMode).toBe(false);

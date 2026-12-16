@@ -3,7 +3,7 @@
 - Planning: Claude (this kit); OpenCode task planning from `AGENTS.md` and `TASKS.md`
 - Coding agent: OpenCode Big Pickle (`opencode/big-pickle`), with the Svelte MCP CLI/autofixer for Svelte files
 - AI in the app: optional Gemini API (`AI_MODEL`, default `gemini-2.5-flash`) behind `AI_API_KEY`; offline/error fallback is rule-based. No live paid call was made during local development.
-- Libraries: SvelteKit, Svelte 5 runes, Vite+, Tailwind v4, Vitest, Playwright, Dexie, Drizzle, Better Auth, `@sveltejs/mcp` (development only)
+- Libraries: SvelteKit, Svelte 5 runes, Vite+, Tailwind v4, Vitest, Playwright, Dexie, Drizzle, Better Auth, Threlte, Three.js, `@sveltejs/mcp` (development only)
 - Services and hosting: GitHub repository only so far; production host not selected (adapter-auto warns locally)
 - 3D models, icons, sounds: none added yet
 - What I did myself and can explain: [ ]

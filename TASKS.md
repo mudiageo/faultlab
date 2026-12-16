@@ -10,7 +10,7 @@
 | [x]  | T06 | 2D view, probe, diagnosis                                  | T05   | 12 Dec    |
 | [x]  | T07 | Levels, tutorial, Dexie, offline                           | T06   | 12 Dec    |
 | [x]  | T08 | AI lab partner and fallback, 18+ gate                      | T06   | 12 Dec    |
-| [ ]  | T09 | 3D bench, view switch, 2D fallback                         | T06   | 13 Dec    |
+| [x]  | T09 | 3D bench, view switch, 2D fallback                         | T06   | 13 Dec    |
 | [ ]  | T10 | Sequential circuits, race faults                           | T05   | 13 Dec    |
 | [ ]  | T11 | Logic analyzer                                             | T10   | 13 Dec    |
 | [ ]  | T12 | Analog engine, presets, F5-F6                              | T05   | 14 Dec    |
@@ -35,3 +35,4 @@
 - 2026-12-16: T06 complete: accessible 2D schematic, reactive lab store, probe log, prediction tracking, diagnosis form, hidden-fault reveal after completion and 50/30/20 result display. Next: T07 levels, tutorial, Dexie and offline. Known: Playwright browser install was too slow locally and was skipped; alias/adapter warnings remain; SQLite declined by user and not implemented.
 - 2026-12-16: T07 complete: ten ordered levels, short tutorial, on-device Dexie attempt/progress storage and an offline service worker wired into the lab UI. Next: T08 AI lab partner and 18+ gate. Known: Playwright still skipped locally; alias/adapter warnings remain; SvelteKit 3 service-worker API required `$app/manifest` + `$app/env`.
 - 2026-12-16: T08 complete: allowlisted server AI context, optional Gemini remote command, rule-based offline fallback, per-session rate limit, 18+ confirmation gate and AI partner panel. Next: T09 3D bench and view switch. Known: no live paid AI call made locally; alias/adapter warnings and skipped Playwright remain.
+- 2026-12-16: T09 complete: lazy-loaded Threlte bench with orbit/zoom, reset camera, accessible pin probe panel, shared-store view switch and WebGL/low-FPS fallback to 2D. Next: T10 sequential circuits and race faults. Known: Playwright browser smoke still skipped locally; alias/adapter warnings remain; 3D was validated by type check/build and pure tests, not a real browser GPU run."
