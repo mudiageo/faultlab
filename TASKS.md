@@ -7,7 +7,7 @@
 | [x]  | T03 | Digital simulator with delays and tests                    | T02   | 11 Dec    |
 | [x]  | T04 | Faults F1-F3, validity check                               | T03   | 11 Dec    |
 | [x]  | T05 | Suspect counting and score                                 | T04   | 11 Dec    |
-| [ ]  | T06 | 2D view, probe, diagnosis                                  | T05   | 12 Dec    |
+| [x]  | T06 | 2D view, probe, diagnosis                                  | T05   | 12 Dec    |
 | [ ]  | T07 | Levels, tutorial, Dexie, offline                           | T06   | 12 Dec    |
 | [ ]  | T08 | AI lab partner and fallback, 18+ gate                      | T06   | 12 Dec    |
 | [ ]  | T09 | 3D bench, view switch, 2D fallback                         | T06   | 13 Dec    |
@@ -32,3 +32,4 @@
 - 2026-12-16: T04 complete: F1-F3 faults on circuit copies, observable-fault filtering, output signatures and validity witnesses. Next: T05 suspect counting and score. Known: same alias/adapter warnings; local drizzle/auth changes still uncommitted.
 - 2026-12-16: T05 complete: suspect grouping, observation filtering, greedy best-strategy benchmark and 50/30/20 scoring with wrong-guess penalty. Next: T06 2D view, probe and diagnosis. Known: same alias/adapter warnings; local drizzle/auth changes still uncommitted.
 - 2026-12-16: Committed generated Better Auth Drizzle schema and required `DATABASE_URL` for Drizzle commands. Idea logged: local SQLite dev schema is not in SPEC.md; awaiting approval before changing the data model. Next: T06.
+- 2026-12-16: T06 complete: accessible 2D schematic, reactive lab store, probe log, prediction tracking, diagnosis form, hidden-fault reveal after completion and 50/30/20 result display. Next: T07 levels, tutorial, Dexie and offline. Known: Playwright browser install was too slow locally and was skipped; alias/adapter warnings remain; SQLite declined by user and not implemented.
