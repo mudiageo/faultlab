@@ -43,10 +43,6 @@ export function isTeacherEmail(email: string): boolean {
   return configuredTeacherEmails().includes(normalized);
 }
 
-export function currentUser() {
-  return getRequestEvent().locals.user ?? null;
-}
-
 function requireDb() {
   if (!db) error(503, "Database is not configured");
   return db;
@@ -56,8 +52,8 @@ function requireDb() {
  * Teacher access check for every teacher remote function. Allowlisted emails
  * get a teacher row on first use; everyone else needs an existing row.
  */
-export async function requireTeacher() {
-  const user = currentUser();
+export async function requireTeacher(event = getRequestEvent()) {
+  const user = event.locals.user ?? null;
   if (!user) error(401, "Sign in as a teacher first");
   const database = requireDb();
 

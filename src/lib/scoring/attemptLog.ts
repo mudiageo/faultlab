@@ -37,6 +37,13 @@ export type ReplayStep = {
   remaining: number;
 };
 
+/** Wrong diagnosis as stored in the event log; target is a circuit node/component id. */
+export type WrongGuess = {
+  target: string;
+  kind: FaultKind;
+  to?: string;
+};
+
 const FAULT_KINDS = new Set<FaultKind>([
   "sa0",
   "sa1",
@@ -195,6 +202,29 @@ export function scoreFromEvents(events: AttemptEvent[]) {
     correctDiagnosis: complete?.type === "complete" ? complete.correct : false,
     wrongGuesses: guesses.filter((event) => event.type === "guess" && !event.correct).length,
   });
+}
+
+/** Wrong diagnoses from an attempt, in the order they were guessed. */
+export function wrongGuesses(events: AttemptEvent[]): WrongGuess[] {
+  return events.flatMap((event) =>
+    event.type === "guess" && !event.correct
+      ? [
+          {
+            target: event.target,
+            kind: event.kind,
+            ...(event.to === undefined ? {} : { to: event.to }),
+          },
+        ]
+      : [],
+  );
+}
+
+export function attemptProbeCount(events: AttemptEvent[]): number {
+  return events.filter((event) => event.type === "probe").length;
+}
+
+export function attemptCorrect(events: AttemptEvent[]): boolean {
+  return events.some((event) => event.type === "complete" && event.correct);
 }
 
 /** Ordered readings for teacher replay (T15 uses the same ordered list). */

@@ -2,9 +2,12 @@ import { describe, expect, it } from "vite-plus/test";
 import { c4RcLowPass } from "../circuit/analogPresets";
 import { LabAttempt } from "../circuit/attempt.svelte";
 import {
+  attemptCorrect,
+  attemptProbeCount,
   replaySteps,
   scoreFromEvents,
   validateAttemptEvents,
+  wrongGuesses,
   type AttemptEvent,
 } from "./attemptLog";
 import { scoreAttempt } from "./score";
@@ -49,6 +52,12 @@ describe("attempt event log", () => {
     expect(() =>
       validateAttemptEvents([events[0], { type: "probe", t: 1, node: "", inputs: {}, value: 1, remaining: 0 }]),
     ).toThrow();
+  });
+
+  it("extracts attempt facts for the teacher dashboard", () => {
+    expect(attemptProbeCount(events)).toBe(2);
+    expect(attemptCorrect(events)).toBe(true);
+    expect(wrongGuesses(events)).toEqual([{ target: "g1", kind: "sa0" }]);
   });
 
   it("keeps probe order and readings for replay", () => {

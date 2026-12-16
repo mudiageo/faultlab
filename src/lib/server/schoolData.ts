@@ -7,7 +7,13 @@ import {
   classroom,
   student,
 } from "#lib/server/db/school.schema.ts";
-import type { AttemptEvent } from "../scoring/attemptLog";
+import {
+  attemptCorrect,
+  attemptProbeCount,
+  wrongGuesses,
+  type AttemptEvent,
+} from "../scoring/attemptLog";
+import type { AttemptRecord } from "../scoring/dashboard";
 import type { AssignmentInput } from "./input";
 import { hashStudentToken, newJoinCode, newStudentToken } from "./studentAuth";
 
@@ -177,26 +183,53 @@ export async function saveAttempt(input: {
   return rows[0]!;
 }
 
-export async function attemptsForAssignment(teacherId: string, assignmentId: string) {
-  const owned = await database()
-    .select({ id: assignment.id })
+export async function assignmentForTeacher(teacherId: string, assignmentId: string) {
+  const rows = await database()
+    .select({
+      id: assignment.id,
+      title: assignment.title,
+      circuitId: assignment.circuitId,
+      settings: assignment.settings,
+      className: classroom.name,
+      classId: classroom.id,
+    })
     .from(assignment)
     .innerJoin(classroom, eq(assignment.classId, classroom.id))
     .where(and(eq(assignment.id, assignmentId), eq(classroom.teacherId, teacherId)))
     .limit(1);
-  if (owned.length === 0) error(404, "Assignment not found");
+  if (rows.length === 0) error(404, "Assignment not found");
+  return rows[0]!;
+}
 
-  return database()
+/** Only compact, aggregated facts leave the server; raw events stay for replay. */
+export async function attemptsForAssignment(
+  teacherId: string,
+  assignmentId: string,
+): Promise<AttemptRecord[]> {
+  await assignmentForTeacher(teacherId, assignmentId);
+
+  const rows = await database()
     .select({
       id: attempt.id,
       nickname: student.nickname,
       score: attempt.score,
       completedAt: attempt.completedAt,
+      events: attempt.events,
     })
     .from(attempt)
     .innerJoin(student, eq(attempt.studentId, student.id))
     .where(eq(attempt.assignmentId, assignmentId))
     .orderBy(desc(attempt.completedAt));
+
+  return rows.map((row) => ({
+    id: row.id,
+    nickname: row.nickname,
+    score: row.score,
+    completedAt: row.completedAt ? row.completedAt.toISOString() : null,
+    probeCount: attemptProbeCount(row.events),
+    correct: attemptCorrect(row.events),
+    wrongGuesses: wrongGuesses(row.events),
+  }));
 }
 
 export async function attemptForTeacher(teacherId: string, attemptId: string) {

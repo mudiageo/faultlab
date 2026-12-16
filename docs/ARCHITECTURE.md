@@ -73,4 +73,5 @@ feedback(attemptId, draft, final, sentAt).
 - Server recomputes scores from the validated event log, ignoring any client-supplied score.
 - Every teacher query is filtered by the signed-in teacher's classes.
 - Deleting a class cascades to students, assignments, attempts and feedback.
+- Dashboard, step replay, printable report and CSV export all derive from the same stored event log; teacher pages re-check class ownership on every request.
 - Live challenge: poll every few seconds.

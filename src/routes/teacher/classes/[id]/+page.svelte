@@ -273,14 +273,17 @@
 									<p class="meta"><span class="meta-label">Due:</span> {formatDueDate(assignment.settings.dueAt)}</p>
 									<p class="meta"><span class="meta-label">Allowed fault kinds:</span> {faultSummary(assignment.faults)}</p>
 								</div>
-								<button
-									class="action danger"
-									type="button"
-									disabled={busy}
-									onclick={() => handleDeleteAssignment(assignment.id, assignment.title)}
-								>
-									Delete assignment
-								</button>
+								<div class="item-actions">
+									<a class="secondary-link" href={`/teacher/assignments/${assignment.id}`}>Dashboard</a>
+									<button
+										class="action danger"
+										type="button"
+										disabled={busy}
+										onclick={() => handleDeleteAssignment(assignment.id, assignment.title)}
+									>
+										Delete assignment
+									</button>
+								</div>
 							</li>
 						{/each}
 					</ul>
@@ -557,6 +560,14 @@
 		border-radius: 0.9rem;
 		border: 1px solid #dbe8df;
 		background: #fbfefd;
+	}
+
+	.item-actions {
+		display: flex;
+		gap: 0.75rem 1rem;
+		align-items: center;
+		flex-wrap: wrap;
+		justify-content: flex-end;
 	}
 
 	.item-main {
