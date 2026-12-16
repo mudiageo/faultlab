@@ -3,6 +3,12 @@ import { observableFaults } from "../faults/candidates";
 import type { ValidityOptions } from "../faults/validity";
 import { applyFault } from "../faults/apply";
 import { analogNodeValue } from "../faults/analogValidity";
+import {
+  buildScopeTrace,
+  type ScopeNode,
+  type ScopeOptions,
+  type ScopeTrace,
+} from "../sim/analog/oscilloscope";
 import { DigitalSimulator, type DigitalChange } from "../sim/digital/simulator";
 import { toLogicValue } from "../sim/digital/logic";
 import {
@@ -193,6 +199,20 @@ export class LabAttempt {
       applyFault(this.preset.circuit, this.hiddenFault),
       this.inputHistory(),
       nodes,
+      options,
+    );
+  }
+
+  /** Oscilloscope samples with the hidden fault kept inside the simulator. */
+  scopeTrace(
+    nodes: ScopeNode[],
+    inputs: Record<string, number> = {},
+    options?: ScopeOptions,
+  ): ScopeTrace {
+    return buildScopeTrace(
+      applyFault(this.preset.circuit, this.hiddenFault),
+      nodes,
+      inputs,
       options,
     );
   }

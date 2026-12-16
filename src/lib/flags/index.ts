@@ -5,9 +5,9 @@ export const flags = {
   twoDView: true,
   bench3d: true,
   logicAnalyzer: true,
+  analog: true,
 
   // In progress / gated until ready
-  analog: false,
   aiPartner: true,
   teacherMode: false,
   customBuilder: false,

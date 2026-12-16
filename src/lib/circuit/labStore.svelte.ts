@@ -1,6 +1,10 @@
 import { LabAttempt, type DiagnosisChoice, type LabMode } from '#lib/circuit/attempt.svelte.ts';
 import type { PartnerContext } from '#lib/ai/context.ts';
-import type { Fault, LogicValue } from '#lib/circuit/types';
+import type { CircuitPreset, Fault, LogicValue } from '#lib/circuit/types';
+import {
+	c4Presets,
+	c4RcLowPass
+} from '#lib/circuit/presets.ts';
 import {
 	getLevel,
 	levels,
@@ -22,6 +26,12 @@ import {
 	type AnalyzerTrace
 } from '#lib/sim/digital/analyzer.ts';
 import {
+	scopeNodes as buildScopeNodes,
+	type ScopeNode,
+	type ScopeOptions,
+	type ScopeTrace
+} from '#lib/sim/analog/oscilloscope.ts';
+import {
 	addAttempt,
 	loadProgress as loadStoredProgress,
 	saveProgress
@@ -33,6 +43,14 @@ function defaultTarget(attempt: LabAttempt): string {
 
 function defaultKind(attempt: LabAttempt): Fault['kind'] {
 	return attempt.candidateKinds()[0] ?? 'sa0';
+}
+
+function analogPreset(id: string): CircuitPreset {
+	return c4Presets.find((preset) => preset.id === id) ?? c4RcLowPass;
+}
+
+function newScopeAttempt(id: string): LabAttempt {
+	return new LabAttempt(analogPreset(id), { faultIndex: 0 });
 }
 
 function partnerValue(value: unknown): string | number {
@@ -58,6 +76,13 @@ export class LabStore {
 	guessTarget = $state('');
 	guessKind = $state<Fault['kind']>('sa0');
 	guessTo = $state('');
+	scopePresetId = $state(c4RcLowPass.id);
+	scopeFrequency = $state(1_000);
+	scopeAmplitude = $state(1);
+	scopeVoltsPerDiv = $state(1);
+	scopeTimePerDiv = $state(0.002);
+	scopeDuration = $state(0.01);
+	private scopeAttempt = $state(newScopeAttempt(c4RcLowPass.id));
 
 	level = $derived(getLevel(this.levelId) ?? levels[0]!);
 	unlockedLevelIds = $derived.by(() =>
@@ -72,6 +97,7 @@ export class LabStore {
 		next: nextLevel(levels, this.progress)
 	}));
 	tutorialStepData = $derived(tutorialSteps[this.tutorialStep] ?? tutorialSteps[0]!);
+	scopePreset = $derived(analogPreset(this.scopePresetId));
 	tutorialStepCount = $derived(tutorialSteps.length);
 	suspectCount = $derived(this.attempt.suspectCount);
 	probeCount = $derived(this.attempt.probeCount);
@@ -179,6 +205,50 @@ export class LabStore {
 
 	setPrediction(value: 'none' | LogicValue | number | string): void {
 		this.predictionChoice = value;
+	}
+
+	scopeNodeOptions(): ScopeNode[] {
+		return buildScopeNodes(this.scopePreset.circuit);
+	}
+
+	scopeInputs(): Record<string, number> {
+		return Object.fromEntries(this.scopePreset.inputs.map((id) => [id, this.scopeAmplitude]));
+	}
+
+	selectScopePreset(id: string): void {
+		const preset = analogPreset(id);
+		if (preset.id !== id) return;
+		this.scopePresetId = id;
+		this.scopeAttempt = newScopeAttempt(id);
+	}
+
+	setScopeFrequency(hertz: number): void {
+		if (Number.isFinite(hertz) && hertz >= 0) this.scopeFrequency = hertz;
+	}
+
+	setScopeAmplitude(volts: number): void {
+		if (!Number.isFinite(volts)) return;
+		this.scopeAmplitude = volts;
+		for (const id of this.scopePreset.inputs) this.scopeAttempt.setInput(id, volts);
+	}
+
+	setScopeVoltsPerDiv(volts: number): void {
+		if (Number.isFinite(volts) && volts > 0) this.scopeVoltsPerDiv = volts;
+	}
+
+	setScopeTimePerDiv(seconds: number): void {
+		if (Number.isFinite(seconds) && seconds > 0) this.scopeTimePerDiv = seconds;
+	}
+
+	scopeTrace(nodes: ScopeNode[], options?: ScopeOptions): ScopeTrace {
+		return this.scopeAttempt.scopeTrace(nodes, this.scopeInputs(), {
+			frequency: this.scopeFrequency,
+			duration: this.scopeDuration,
+			step: this.scopeTimePerDiv / 20,
+			voltsPerDiv: this.scopeVoltsPerDiv,
+			timePerDiv: this.scopeTimePerDiv,
+			...options
+		});
 	}
 
 	/**

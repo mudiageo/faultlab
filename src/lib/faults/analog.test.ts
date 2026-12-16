@@ -16,6 +16,7 @@ import { analogNodeValue } from "./analogValidity";
 import { createSuspects, containsFault, filterSuspects } from "../scoring/suspects";
 import { bestStrategy } from "../scoring/strategy";
 import { LabAttempt } from "../circuit/attempt.svelte";
+import { buildScopeTrace } from "../sim/analog/oscilloscope";
 
 describe("analog faults F5-F6", () => {
   it("generates floating-ground and loading candidates", () => {
@@ -88,6 +89,25 @@ describe("analog faults F5-F6", () => {
       expect(strategy.probeCount, preset.id).toBeGreaterThanOrEqual(0);
       expect(strategy.probes.length).toBe(strategy.probeCount);
     }
+  });
+
+  it("keeps the hidden fault inside oscilloscope traces", () => {
+    const attempt = new LabAttempt(c4RcLowPass, { faultIndex: 0 });
+    const nodes = [
+      { node: "vin", label: "CH1 Vin" },
+      { node: "vout", label: "CH2 Vout" },
+    ];
+    const options = { frequency: 1_000, duration: 0.01, step: 1e-4 };
+    const faulty = attempt.scopeTrace(nodes, { vin: 1 }, options);
+    const healthy = buildScopeTrace(c4RcLowPass.circuit, nodes, { vin: 1 }, options);
+
+    expect(faulty.channels).toHaveLength(2);
+    expect(faulty.channels[1].measurement.vpp).not.toBeCloseTo(
+      healthy.channels[1].measurement.vpp,
+      2,
+    );
+    expect(attempt.observations).toHaveLength(0);
+    expect(attempt.reveal()).toBeNull();
   });
 
   it("respects analog tolerance when filtering observations", () => {
