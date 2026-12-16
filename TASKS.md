@@ -6,7 +6,7 @@
 | [x]  | T02 | Circuit types and presets C1-C2                            | T01   | 10 Dec    |
 | [x]  | T03 | Digital simulator with delays and tests                    | T02   | 11 Dec    |
 | [x]  | T04 | Faults F1-F3, validity check                               | T03   | 11 Dec    |
-| [ ]  | T05 | Suspect counting and score                                 | T04   | 11 Dec    |
+| [x]  | T05 | Suspect counting and score                                 | T04   | 11 Dec    |
 | [ ]  | T06 | 2D view, probe, diagnosis                                  | T05   | 12 Dec    |
 | [ ]  | T07 | Levels, tutorial, Dexie, offline                           | T06   | 12 Dec    |
 | [ ]  | T08 | AI lab partner and fallback, 18+ gate                      | T06   | 12 Dec    |
@@ -30,3 +30,4 @@
 - 2026-12-16: T02 complete: circuit model types plus C1 gate and C2 adder/mux/decoder presets with structural tests and registry. Next: T03 digital simulator (delays, truth tables). Known: SvelteKit warns about deprecated `config.alias`; adapter-auto warns on local build; drizzle.config/auth.schema have unrelated uncommitted local changes.
 - 2026-12-16: T03 complete: pure-TS event-driven 3-valued digital simulator with per-gate delays, forcing, timed sampling and exhaustive C1/C2 truth-table tests. Next: T04 faults F1-F3 and validity check. Known: same alias/adapter warnings; local drizzle/auth changes still uncommitted.
 - 2026-12-16: T04 complete: F1-F3 faults on circuit copies, observable-fault filtering, output signatures and validity witnesses. Next: T05 suspect counting and score. Known: same alias/adapter warnings; local drizzle/auth changes still uncommitted.
+- 2026-12-16: T05 complete: suspect grouping, observation filtering, greedy best-strategy benchmark and 50/30/20 scoring with wrong-guess penalty. Next: T06 2D view, probe and diagnosis. Known: same alias/adapter warnings; local drizzle/auth changes still uncommitted.
