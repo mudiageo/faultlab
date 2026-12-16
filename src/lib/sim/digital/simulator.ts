@@ -33,6 +33,7 @@ export class DigitalSimulator {
   private readonly componentById = new Map<string, Component>();
   private readonly pinByRef = new Map<string, PinRef>();
   private readonly netById = new Map<string, string>();
+  private readonly netPins = new Map<string, string[]>();
   private readonly netDrivers = new Map<string, string[]>();
   private readonly netReaders = new Map<string, Reader[]>();
   private readonly driverValues = new Map<string, LogicValue>();
@@ -66,20 +67,22 @@ export class DigitalSimulator {
     for (const net of circuit.nets) {
       if (this.netById.has(net.id)) throw new Error(`Duplicate net id: ${net.id}`);
       this.netById.set(net.id, net.id);
+      this.netPins.set(net.id, []);
       this.netDrivers.set(net.id, []);
       this.netReaders.set(net.id, []);
       for (const ref of net.pins) {
         const entry = this.pinByRef.get(ref);
         if (!entry) throw new Error(`Net ${net.id} references unknown pin ${ref}`);
-        if (this.pinByRef.get(ref)?.net) {
+        if (entry.net) {
           throw new Error(`Pin ${ref} belongs to more than one net`);
         }
         entry.net = net.id;
+        this.netPins.get(net.id)!.push(ref);
         if (entry.pin.dir === "out") this.netDrivers.get(net.id)!.push(ref);
         if (entry.pin.dir === "in") {
           this.netReaders.get(net.id)!.push({ component: entry.component, ref });
         }
-        this.driverValues.set(ref, X);
+        this.driverValues.set(ref, entry.pin.stuck ?? X);
       }
       this.netValues.set(net.id, this.resolveNet(net.id));
     }
@@ -217,6 +220,12 @@ export class DigitalSimulator {
   private resolveNet(net: string): LogicValue {
     const forced = this.forcedValues.get(net);
     if (forced !== undefined) return forced;
+    const stuck = (this.netPins.get(net) ?? [])
+      .map((ref) => this.pinByRef.get(ref)?.pin.stuck)
+      .filter((value): value is 0 | 1 => value !== undefined);
+    if (stuck.length > 0) {
+      return stuck.every((value) => value === stuck[0]) ? stuck[0] : X;
+    }
     const drivers = this.netDrivers.get(net) ?? [];
     if (drivers.length === 0) return X;
     const first = this.driverValues.get(drivers[0]) ?? X;
@@ -254,7 +263,7 @@ export class DigitalSimulator {
     const value = evaluateComponent(component, inputs);
     const delay = this.delayFor(component);
     for (const pin of component.pins) {
-      if (pin.dir !== "out") continue;
+      if (pin.dir !== "out" || pin.stuck !== undefined) continue;
       const pinRef = `${component.id}.${pin.id}`;
       if ((this.driverValues.get(pinRef) ?? X) === value) continue;
       this.enqueue({ time: time + delay, pinRef, value });

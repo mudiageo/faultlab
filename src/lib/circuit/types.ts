@@ -5,6 +5,8 @@ export type Pin = {
   dir: PinDir;
   /** Optional human label for UI (e.g. A, B, Q). */
   label?: string;
+  /** Internal fault primitive: pin is permanently driven to this value. */
+  stuck?: 0 | 1;
 };
 
 export type Component = {

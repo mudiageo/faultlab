@@ -5,7 +5,7 @@
 | [x]  | T01 | Repo, scripts, CI, flags, `.env.example`, deploy empty app | -     | 10 Dec    |
 | [x]  | T02 | Circuit types and presets C1-C2                            | T01   | 10 Dec    |
 | [x]  | T03 | Digital simulator with delays and tests                    | T02   | 11 Dec    |
-| [ ]  | T04 | Faults F1-F3, validity check                               | T03   | 11 Dec    |
+| [x]  | T04 | Faults F1-F3, validity check                               | T03   | 11 Dec    |
 | [ ]  | T05 | Suspect counting and score                                 | T04   | 11 Dec    |
 | [ ]  | T06 | 2D view, probe, diagnosis                                  | T05   | 12 Dec    |
 | [ ]  | T07 | Levels, tutorial, Dexie, offline                           | T06   | 12 Dec    |
@@ -29,3 +29,4 @@
 - 2026-12-14: T01 scaffolded (SvelteKit+Vite+ scripts, flags, SvelteKit env declarations/direct `$app/env/private` imports, CI via setup-vp, app shell). Checks/tests/build pass. Next: T02 circuit types + presets C1-C2. Known: adapter-auto warns on local build (deploy target handled by platform); `#lib` alias kept via Vite config.
 - 2026-12-16: T02 complete: circuit model types plus C1 gate and C2 adder/mux/decoder presets with structural tests and registry. Next: T03 digital simulator (delays, truth tables). Known: SvelteKit warns about deprecated `config.alias`; adapter-auto warns on local build; drizzle.config/auth.schema have unrelated uncommitted local changes.
 - 2026-12-16: T03 complete: pure-TS event-driven 3-valued digital simulator with per-gate delays, forcing, timed sampling and exhaustive C1/C2 truth-table tests. Next: T04 faults F1-F3 and validity check. Known: same alias/adapter warnings; local drizzle/auth changes still uncommitted.
+- 2026-12-16: T04 complete: F1-F3 faults on circuit copies, observable-fault filtering, output signatures and validity witnesses. Next: T05 suspect counting and score. Known: same alias/adapter warnings; local drizzle/auth changes still uncommitted.

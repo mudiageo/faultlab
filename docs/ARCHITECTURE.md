@@ -25,7 +25,7 @@ type Component = {
   params?: Record<string, number>;
   pos: { x: number; y: number };
 };
-type Pin = { id: string; dir: "in" | "out" | "passive" };
+type Pin = { id: string; dir: "in" | "out" | "passive"; stuck?: 0 | 1 };
 type Net = { id: string; pins: string[] };
 type Circuit = {
   id: string;
