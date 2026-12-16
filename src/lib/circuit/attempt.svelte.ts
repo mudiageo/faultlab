@@ -31,6 +31,7 @@ import {
   type PredictionRecord,
   type ScoreResult,
 } from "../scoring/score";
+import type { AttemptEvent } from "../scoring/attemptLog";
 
 export type LabMode = "practice" | "test";
 
@@ -67,6 +68,7 @@ export class LabAttempt {
   wrongGuesses = $state(0);
   prediction = $state<LogicValue | number | string | null>(null);
   predictionRecords = $state<PredictionRecord[]>([]);
+  guesses = $state<Array<DiagnosisChoice & { correct: boolean }>>([]);
   diagnosis = $state<DiagnosisChoice | null>(null);
   done = $state(false);
   message = $state("Set the switches, choose a node, then probe.");
@@ -260,6 +262,8 @@ export class LabAttempt {
           (choice.to === undefined || fault.params?.to === choice.to),
       ) ?? false;
 
+    this.guesses.push({ ...choice, correct });
+
     if (correct) {
       this.done = true;
       this.diagnosis = choice;
@@ -274,6 +278,47 @@ export class LabAttempt {
   /** Hidden fault is only revealed after a finished attempt. */
   reveal(): Fault | null {
     return this.done ? this.hiddenFault : null;
+  }
+
+  /** Serializable event log used by offline storage and server-side scoring. */
+  eventLog(): AttemptEvent[] {
+    const events: AttemptEvent[] = [
+      {
+        type: "start",
+        t: 0,
+        circuitId: this.preset.circuit.id,
+        mode: this.mode,
+        initialSuspects: this.initialSuspectCount,
+        bestProbeCount: this.bestProbeCount,
+      },
+    ];
+    const observations = $state.snapshot(this.observations);
+    const guesses = $state.snapshot(this.guesses);
+
+    observations.forEach((observation, index) => {
+      events.push({
+        type: "probe",
+        t: observation.t ?? index * this.probeGap,
+        node: observation.node,
+        inputs: observation.inputs,
+        value: observation.value,
+        remaining: this.remainingCounts[index] ?? this.remaining.length,
+      });
+    });
+
+    guesses.forEach((guess, index) => {
+      events.push({
+        type: "guess",
+        t: (observations.at(-1)?.t ?? 0) + index + 1,
+        target: guess.target,
+        kind: guess.kind,
+        ...(guess.to === undefined ? {} : { to: guess.to }),
+        correct: guess.correct,
+      });
+    });
+
+    events.push({ type: "complete", t: this.currentTime, correct: this.done });
+    return events;
   }
 
   score(): ScoreResult {

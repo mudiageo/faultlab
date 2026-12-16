@@ -15,7 +15,7 @@
 | [x]  | T11 | Logic analyzer                                             | T10   | 13 Dec    |
 | [x]  | T12 | Analog engine, presets, F5-F6                              | T05   | 14 Dec    |
 | [x]  | T13 | Oscilloscope                                               | T12   | 14 Dec    |
-| [ ]  | T14 | Server data, teacher sign-in, classes, assignments         | T07   | 14 Dec    |
+| [x]  | T14 | Server data, teacher sign-in, classes, assignments         | T07   | 14 Dec    |
 | [ ]  | T15 | Dashboard, replay, export                                  | T14   | 15 Dec    |
 | [ ]  | T16 | Custom builder, challenge links, skill map                 | T09   | 15 Dec    |
 | [ ]  | T17 | Live challenge, feedback drafts                            | T15   | 15 Dec    |
@@ -40,3 +40,4 @@
 - 2026-12-16: T11 complete: accessible multi-channel analyzer with zoom, cursor, waveform cells and time-stamped probes; pure trace builder and time-aware suspect replay. Next: T12 analog engine, presets and F5-F6. Known: Playwright browser smoke still skipped locally; alias/adapter warnings remain.
 - 2026-12-16: T12 complete: pure-TS MNA analog solver with ideal op-amps, RC AC response and waveform sampling; C4 presets, F5 floating-ground and F6 loading faults, analog validity/suspect filtering and greedy benchmark. Next: T13 oscilloscope. Known: analog flag stays off until the UI lands; Playwright browser smoke still skipped locally; alias/adapter warnings remain.
 - 2026-12-16: T13 complete: two-channel oscilloscope with volts/div, time/div, Vpp and frequency measurements, pure scope trace/measurer, and faulted analog preset demo behind `flags.analog`. Next: T14 server data, teacher sign-in, classes and assignments. Known: scope demo is a standalone C4 preset panel (not level wiring yet); Playwright browser smoke still skipped locally; alias/adapter warnings remain.
+- 2026-12-16: T14 complete: Drizzle school schema with cascading deletes, allowlisted teacher sign-in, join-code classes, nickname-only student tokens, assignment builder and teacher/student remote functions, plus a validated attempt event log with server-side score recomputation. Next: T15 dashboard, replay and export. Known: correctness still comes from the local simulator's event log (no server replay against a stored fault yet); assignment-to-lab execution lands with T15/T17. Playwright browser smoke still skipped locally; alias/adapter warnings remain.

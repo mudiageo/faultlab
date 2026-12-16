@@ -5,7 +5,7 @@ describe("feature flags", () => {
   it("keeps unfinished features off by default", () => {
     expect(flags.bench3d).toBe(true);
     expect(flags.aiPartner).toBe(true);
-    expect(flags.teacherMode).toBe(false);
+    expect(flags.teacherMode).toBe(true);
     expect(flags.customBuilder).toBe(false);
     expect(flags.liveChallenge).toBe(false);
   });

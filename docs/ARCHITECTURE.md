@@ -64,10 +64,13 @@ Gemini API terms bar apps likely to be used by under-18s: show an 18+ confirmati
 
 ## Server data
 
-teacher, class(joinCode), student(classId, nickname, token), assignment(classId, circuit, faults, settings),
-attempt(assignmentId, studentId, events JSON, score), feedback(attemptId, draft, final, sentAt).
+teacher(userId), classroom(joinCode), student(classId, nickname, tokenHash),
+assignment(classId, circuitId, faults, settings), attempt(assignmentId, studentId, events, score),
+feedback(attemptId, draft, final, sentAt).
 
-- Server recomputes scores from the event log.
+- Teacher sign-up is limited to `TEACHER_EMAILS`; students join with a join code and nickname only.
+- Student tokens are random and only their SHA-256 hash is stored.
+- Server recomputes scores from the validated event log, ignoring any client-supplied score.
 - Every teacher query is filtered by the signed-in teacher's classes.
-- Teacher can delete a class and all its data.
+- Deleting a class cascades to students, assignments, attempts and feedback.
 - Live challenge: poll every few seconds.

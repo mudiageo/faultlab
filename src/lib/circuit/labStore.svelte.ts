@@ -319,7 +319,7 @@ export class LabStore {
 	): Promise<void> {
 		const score = attempt.score().total;
 		const finishedAt = Date.now();
-		const events = $state.snapshot(attempt.observations);
+		const events = attempt.eventLog();
 		let storageFailed = false;
 
 		try {

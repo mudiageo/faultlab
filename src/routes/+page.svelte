@@ -101,6 +101,14 @@
 		<p class="eyebrow">Digital fault-finding lab</p>
 		<h1>FaultLab</h1>
 		<p class="lede">Probe the circuit, narrow the suspects, and diagnose the hidden fault.</p>
+		{#if flags.teacherMode}
+			<nav class="account-nav" aria-label="Account links">
+				<span class="account-nav-label">Class access</span>
+				<a class="account-link" href="/student">Student assignments</a>
+				<a class="account-link" href="/join">Join class</a>
+				<a class="account-link" href="/teacher/login">Teacher sign-in</a>
+			</nav>
+		{/if}
 	</header>
 
 	<section class="controls" aria-label="Lab controls">

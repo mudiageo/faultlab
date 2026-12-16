@@ -21,6 +21,10 @@ export const variables = defineEnvVars({
     description: "GitHub OAuth client secret (optional for scaffold).",
     schema: (value) => value ?? "",
   },
+  TEACHER_EMAILS: {
+    description: "Comma-separated emails allowed to create teacher accounts.",
+    schema: (value) => value ?? "",
+  },
   AI_API_KEY: {
     description: "Gemini API key (server only). Leave empty to use the rule-based lab partner.",
     schema: (value) => value ?? "",

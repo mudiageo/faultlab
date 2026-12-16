@@ -1,11 +1,14 @@
 import Dexie, { type Table } from "dexie";
+import type { AttemptEvent } from "../scoring/attemptLog";
 
 export type StoredAttempt = {
   id?: number;
   levelId: string;
   startedAt: number;
   finishedAt?: number;
-  events: unknown[];
+  events: AttemptEvent[];
+  /** Set when this attempt belongs to a teacher assignment. */
+  assignmentId?: string;
   score?: number;
   synced: boolean;
 };
