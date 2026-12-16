@@ -7,7 +7,7 @@ export const flags = {
   // In progress / gated until ready
   bench3d: false,
   analog: false,
-  aiPartner: false,
+  aiPartner: true,
   teacherMode: false,
   customBuilder: false,
   liveChallenge: false,

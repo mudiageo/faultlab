@@ -1,10 +1,33 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { LabStore } from '#lib/circuit/labStore.svelte';
 	import { levels } from '#lib/levels/levels.ts';
+	import { flags } from '#lib/flags';
+	import { AGE_GATE_KEY, isAgeConfirmed } from '#lib/ai/ageGate.ts';
 	import SchematicView from '#lib/views/schematic/SchematicView.svelte';
 	import DiagnosisPanel from '#lib/views/schematic/DiagnosisPanel.svelte';
+	import AgeGate from '#lib/views/ai/AgeGate.svelte';
+	import AiPartnerPanel from '#lib/views/ai/AiPartnerPanel.svelte';
 
 	const store = new LabStore();
+	let ageConfirmed = $state(false);
+
+	onMount(() => {
+		try {
+			ageConfirmed = isAgeConfirmed(localStorage.getItem(AGE_GATE_KEY));
+		} catch {
+			ageConfirmed = false;
+		}
+	});
+
+	function confirmAge(): void {
+		try {
+			localStorage.setItem(AGE_GATE_KEY, '18+');
+		} catch {
+			// Storage is optional; the confirmation still applies for this session.
+		}
+		ageConfirmed = true;
+	}
 
 	function handleLevelChange(event: Event): void {
 		store.selectLevel((event.currentTarget as HTMLSelectElement).value);
@@ -55,6 +78,10 @@
 		</div>
 	</section>
 
+	{#if flags.aiPartner}
+		<AgeGate confirmed={ageConfirmed} onconfirm={confirmAge} />
+	{/if}
+
 	<div class="level-info">
 		<p class="progress-line">
 			Progress: <strong>{store.progressSummary.completed} / {store.progressSummary.total}</strong> levels completed
@@ -99,6 +126,9 @@
 		</div>
 		<div class="workspace-side">
 			<DiagnosisPanel {store} />
+			{#if flags.aiPartner}
+				<AiPartnerPanel {store} enabled={ageConfirmed} />
+			{/if}
 		</div>
 	</div>
 </main>

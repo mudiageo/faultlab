@@ -1,4 +1,5 @@
 import { LabAttempt, type DiagnosisChoice, type LabMode } from '#lib/circuit/attempt.svelte.ts';
+import type { PartnerContext } from '#lib/ai/context.ts';
 import type { Fault, LogicValue } from '#lib/circuit/types';
 import {
 	getLevel,
@@ -26,6 +27,12 @@ function defaultTarget(attempt: LabAttempt): string {
 
 function defaultKind(attempt: LabAttempt): Fault['kind'] {
 	return attempt.candidateKinds()[0] ?? 'sa0';
+}
+
+function partnerValue(value: unknown): string | number {
+	if (typeof value === 'boolean') return value ? 1 : 0;
+	if (typeof value === 'number') return value;
+	return String(value);
 }
 
 export class LabStore {
@@ -151,6 +158,33 @@ export class LabStore {
 
 	setPrediction(value: 'none' | LogicValue): void {
 		this.predictionChoice = value;
+	}
+
+	/**
+	 * Allowlisted, plain context for the AI lab partner. NEVER include
+	 * hiddenFault, suspects, candidate fault details, or any answer field.
+	 * Built only from level id/prompt, mode, logged observations, suspect
+	 * counts, completion state, score (when done) and prediction rate.
+	 */
+	partnerContext(): PartnerContext {
+		const done = this.attempt.done;
+		return {
+			levelId: this.levelId,
+			prompt: this.level.prompt,
+			mode: this.mode,
+			observations: this.attempt.observations.map((observation) => ({
+				...(observation.t === undefined ? {} : { t: observation.t }),
+				node: observation.node,
+				value: partnerValue(observation.value),
+				inputs: Object.fromEntries(
+					Object.entries(observation.inputs).map(([id, value]) => [id, partnerValue(value)])
+				)
+			})),
+			suspectCounts: [this.attempt.initialSuspectCount, ...this.attempt.remainingCounts],
+			done,
+			...(done ? { score: this.attempt.score().total } : {}),
+			predictionRate: this.attempt.predictionRate() * 100
+		};
 	}
 
 	guess(): void {
