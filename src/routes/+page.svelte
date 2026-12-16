@@ -9,6 +9,7 @@
 	import DiagnosisPanel from '#lib/views/schematic/DiagnosisPanel.svelte';
 	import AgeGate from '#lib/views/ai/AgeGate.svelte';
 	import AiPartnerPanel from '#lib/views/ai/AiPartnerPanel.svelte';
+	import LogicAnalyzer from '#lib/views/analyzer/LogicAnalyzer.svelte';
 
 	type BenchViewComponent = Component<{
 		store: LabStore;
@@ -206,6 +207,10 @@
 			{/if}
 		</div>
 	</div>
+
+	{#if flags.logicAnalyzer}
+		<LogicAnalyzer {store} />
+	{/if}
 </main>
 
 <style>

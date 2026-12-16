@@ -45,8 +45,8 @@ function matchesValue(actual: LogicValue, expected: ProbeObservation["value"]): 
 /**
  * Keep suspects consistent with every probe so far.
  *
- * Observations are replayed in array order; `t` is display metadata. Each
- * vector is settled before the next, so the rule also works for latches.
+ * Observations are replayed in time order. When `t` is present it is the
+ * exact sample time; older untimed probes fall back to one gap per probe.
  */
 export function filterSuspects(
   suspects: Suspect[],
@@ -56,21 +56,27 @@ export function filterSuspects(
 ): Suspect[] {
   if (observations.length === 0) return [...suspects];
   const gap = options.gap ?? 10;
-  const maxTime = Math.max(options.sim?.maxTime ?? 1_000_000, observations.length * gap + gap);
+  const timed = observations.map((observation, index) => ({
+    observation,
+    time: observation.t ?? index * gap,
+  }));
+  timed.sort((a, b) => a.time - b.time);
+  const maxTime = Math.max(
+    options.sim?.maxTime ?? 1_000_000,
+    ...timed.map(({ time }) => time + gap),
+  );
 
   return suspects.filter((suspect) => {
     const faulty = applyFault(circuit, suspect.representative);
     const sim = new DigitalSimulator(faulty, { ...options.sim, maxTime });
-    for (let i = 0; i < observations.length; i += 1) {
-      const observation = observations[i];
-      const time = i * gap;
+    for (const { observation, time } of timed) {
       sim.setInputs(
         Object.fromEntries(
           Object.entries(observation.inputs).map(([id, value]) => [id, toLogicValue(value)]),
         ),
         time,
       );
-      sim.advanceTo(time + gap - 1);
+      sim.advanceTo(time);
       if (!matchesValue(sim.read(observation.node), observation.value)) return false;
     }
     return true;

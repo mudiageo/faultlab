@@ -15,5 +15,6 @@ describe("feature flags", () => {
     expect(flags.practiceMode).toBe(true);
     expect(flags.scoring).toBe(true);
     expect(flags.twoDView).toBe(true);
+    expect(flags.logicAnalyzer).toBe(true);
   });
 });

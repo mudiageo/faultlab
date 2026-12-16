@@ -16,6 +16,12 @@ import {
 } from '#lib/levels/progress.ts';
 import { tutorialSteps } from '#lib/levels/tutorial.ts';
 import {
+	analyzerNodes as buildAnalyzerNodes,
+	type AnalyzerNode,
+	type AnalyzerOptions,
+	type AnalyzerTrace
+} from '#lib/sim/digital/analyzer.ts';
+import {
 	addAttempt,
 	loadProgress as loadStoredProgress,
 	saveProgress
@@ -151,9 +157,24 @@ export class LabStore {
 
 	probe(): void {
 		if (!this.selectedNode || this.attempt.done) return;
-		this.attempt.prediction = this.predictionChoice === 'none' ? null : this.predictionChoice;
-		this.attempt.probe(this.selectedNode);
-		this.predictionChoice = 'none';
+		this.logProbe(this.selectedNode);
+	}
+
+	probeAt(node: string, time: number): void {
+		if (!node || this.attempt.done) return;
+		this.logProbe(node, time);
+	}
+
+	analyzerNodes(): AnalyzerNode[] {
+		return buildAnalyzerNodes(this.attempt.preset.circuit);
+	}
+
+	analyzerTrace(nodes: AnalyzerNode[], options?: AnalyzerOptions): AnalyzerTrace {
+		return this.attempt.analyzerTrace(nodes, options);
+	}
+
+	inputsAt(time: number): Record<string, LogicValue> {
+		return this.attempt.inputsAt(time);
 	}
 
 	setPrediction(value: 'none' | LogicValue): void {
@@ -204,6 +225,12 @@ export class LabStore {
 
 	reset(): void {
 		this.start();
+	}
+
+	private logProbe(node: string, time?: number): void {
+		this.attempt.prediction = this.predictionChoice === 'none' ? null : this.predictionChoice;
+		this.attempt.probe(node, time);
+		this.predictionChoice = 'none';
 	}
 
 	private applyAttempt(attempt: LabAttempt): void {

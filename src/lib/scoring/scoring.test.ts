@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { c1And } from "../circuit/presets";
+import { c1And, c3Counter2 } from "../circuit/presets";
 import { observableFaults } from "../faults/candidates";
 import { informationGain, predictionAccuracy, scoreAttempt } from "./score";
 import { bestStrategy } from "./strategy";
@@ -33,6 +33,28 @@ describe("suspect counting", () => {
     const afterSecond = filterSuspects(afterFirst, [probe, probe], c1And.circuit);
     expect(afterSecond.length).toBeLessThanOrEqual(afterFirst.length);
     expect(containsFault(afterSecond, "sa0-g1.out")).toBe(true);
+  });
+
+  it("replays explicit observation times for sequential circuits", () => {
+    const faults = observableFaults(c3Counter2.circuit, c3Counter2.inputs, c3Counter2.outputs);
+    const suspects = createSuspects(
+      c3Counter2.circuit,
+      faults,
+      c3Counter2.inputs,
+      c3Counter2.outputs,
+    );
+    const early = filterSuspects(
+      suspects,
+      [{ t: 5, inputs: {}, node: "counter.q0", value: 1 }],
+      c3Counter2.circuit,
+    );
+    const later = filterSuspects(
+      suspects,
+      [{ t: 15, inputs: {}, node: "counter.q0", value: 1 }],
+      c3Counter2.circuit,
+    );
+    expect(early.length).toBeGreaterThan(0);
+    expect(later.length).toBe(0);
   });
 
   it("computes a greedy best-strategy probe count", () => {

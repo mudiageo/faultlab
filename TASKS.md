@@ -12,7 +12,7 @@
 | [x]  | T08 | AI lab partner and fallback, 18+ gate                      | T06   | 12 Dec    |
 | [x]  | T09 | 3D bench, view switch, 2D fallback                         | T06   | 13 Dec    |
 | [x]  | T10 | Sequential circuits, race faults                           | T05   | 13 Dec    |
-| [ ]  | T11 | Logic analyzer                                             | T10   | 13 Dec    |
+| [x]  | T11 | Logic analyzer                                             | T10   | 13 Dec    |
 | [ ]  | T12 | Analog engine, presets, F5-F6                              | T05   | 14 Dec    |
 | [ ]  | T13 | Oscilloscope                                               | T12   | 14 Dec    |
 | [ ]  | T14 | Server data, teacher sign-in, classes, assignments         | T07   | 14 Dec    |
@@ -37,3 +37,4 @@
 - 2026-12-16: T08 complete: allowlisted server AI context, optional Gemini remote command, rule-based offline fallback, per-session rate limit, 18+ confirmation gate and AI partner panel. Next: T09 3D bench and view switch. Known: no live paid AI call made locally; alias/adapter warnings and skipped Playwright remain.
 - 2026-12-16: T09 complete: lazy-loaded Threlte bench with orbit/zoom, reset camera, accessible pin probe panel, shared-store view switch and WebGL/low-FPS fallback to 2D. Next: T10 sequential circuits and race faults. Known: Playwright browser smoke still skipped locally; alias/adapter warnings remain; 3D was validated by type check/build and pure tests, not a real browser GPU run.
 - 2026-12-16: T10 complete: stateful SR latch, DFF, JKFF, 2-bit counter and clock in the pure simulator, C3 presets and levels, F4 delay faults, and probe history replay for sequential attempts. Next: T11 logic analyzer. Known: timing UI is still the basic 10-unit-per-probe step until T11; Playwright smoke remains skipped; alias/adapter warnings remain.
+- 2026-12-16: T11 complete: accessible multi-channel analyzer with zoom, cursor, waveform cells and time-stamped probes; pure trace builder and time-aware suspect replay. Next: T12 analog engine, presets and F5-F6. Known: Playwright browser smoke still skipped locally; alias/adapter warnings remain.

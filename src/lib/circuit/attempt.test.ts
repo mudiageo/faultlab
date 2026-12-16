@@ -64,4 +64,16 @@ describe("LabAttempt", () => {
     attempt.probe("lamp-q");
     expect(containsFault(attempt.remaining, attempt.hiddenFault.id)).toBe(true);
   });
+
+  it("probes a chosen analyzer time and keeps observations ordered", () => {
+    const attempt = new LabAttempt(c3Dff, { faultIndex: 6 });
+    attempt.setInput("sw-d", 1);
+    const observation = attempt.probe("lamp-q", 15);
+    expect(observation.t).toBe(15);
+    expect(observation.inputs).toEqual({ "sw-d": 1 });
+    expect(attempt.currentTime).toBe(25);
+    attempt.probe("lamp-q", 5);
+    expect(attempt.observations.map((entry) => entry.t)).toEqual([5, 15]);
+    expect(containsFault(attempt.remaining, attempt.hiddenFault.id)).toBe(true);
+  });
 });

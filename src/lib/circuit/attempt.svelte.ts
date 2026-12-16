@@ -2,8 +2,15 @@ import type { CircuitPreset, Fault, LogicValue } from "./types";
 import { observableFaults } from "../faults/candidates";
 import type { ValidityOptions } from "../faults/validity";
 import { applyFault } from "../faults/apply";
-import { DigitalSimulator } from "../sim/digital/simulator";
+import { DigitalSimulator, type DigitalChange } from "../sim/digital/simulator";
 import { toLogicValue } from "../sim/digital/logic";
+import {
+  buildAnalyzerTrace,
+  inputsAtTime,
+  type AnalyzerNode,
+  type AnalyzerOptions,
+  type AnalyzerTrace,
+} from "../sim/digital/analyzer";
 import {
   createSuspects,
   filterSuspects,
@@ -44,6 +51,7 @@ export class LabAttempt {
   readonly suspects: Suspect[];
   readonly initialSuspectCount: number;
   readonly bestProbeCount: number;
+  readonly probeGap = 10;
 
   inputs = $state<Record<string, LogicValue>>({});
   observations = $state<ProbeObservation[]>([]);
@@ -96,27 +104,71 @@ export class LabAttempt {
     this.setInput(id, this.inputs[id] === 1 ? 0 : 1);
   }
 
-  /**
-   * Current value at a pin, component or net with the hidden fault applied.
-   * Earlier probes are replayed so latches and flip-flops keep their history.
-   */
-  readNode(node: string): LogicValue {
-    const faulty = applyFault(this.preset.circuit, this.hiddenFault);
-    const sim = new DigitalSimulator(faulty);
-    let time = 0;
-    for (const observation of this.observations) {
-      sim.setInputs(
-        Object.fromEntries(
+  /** Next sample time used by the logic probe and analyzer. */
+  get currentTime(): number {
+    return (
+      this.observations.reduce((latest, observation) => Math.max(latest, observation.t ?? 0), 0) +
+      this.probeGap
+    );
+  }
+
+  /** Switch values at the start, each logged probe, and the current time. */
+  private inputHistory(): DigitalChange[] {
+    const changes: DigitalChange[] = [
+      {
+        t: 0,
+        inputs: Object.fromEntries(
+          Object.entries(this.inputs).map(([id, value]) => [id, toLogicValue(value)]),
+        ),
+      },
+      ...this.observations.map((observation, index) => ({
+        t: observation.t ?? index * this.probeGap,
+        inputs: Object.fromEntries(
           Object.entries(observation.inputs).map(([id, value]) => [id, toLogicValue(value)]),
         ),
-        time,
-      );
-      time += 10;
-      sim.advanceTo(time - 1);
+      })),
+      {
+        t: this.currentTime,
+        inputs: Object.fromEntries(
+          Object.entries(this.inputs).map(([id, value]) => [id, toLogicValue(value)]),
+        ),
+      },
+    ];
+    return changes.sort((a, b) => a.t - b.t);
+  }
+
+  /** Switch values in force at a given analyzer time. */
+  inputsAt(time: number): Record<string, LogicValue> {
+    const defaults = Object.fromEntries(
+      this.preset.inputs.map((id) => [id, 0 as LogicValue]),
+    );
+    const values = inputsAtTime(this.inputHistory(), time, defaults);
+    return Object.fromEntries(
+      Object.entries(values).map(([id, value]) => [id, toLogicValue(value)]),
+    );
+  }
+
+  /** Value at a node with the hidden fault applied, replaying probe history. */
+  readNode(node: string, time = this.currentTime, inputs = this.inputsAt(time)): LogicValue {
+    const faulty = applyFault(this.preset.circuit, this.hiddenFault);
+    const sim = new DigitalSimulator(faulty);
+    for (const change of this.inputHistory()) {
+      if (change.t > time) break;
+      sim.setInputs(change.inputs, change.t);
     }
-    sim.setInputs(this.inputs, time);
-    sim.advanceTo(time + 9);
+    sim.setInputs(inputs, time);
+    sim.advanceTo(time);
     return sim.read(node);
+  }
+
+  /** Timed samples for the analyzer; hidden fault stays inside the simulation. */
+  analyzerTrace(nodes: AnalyzerNode[], options?: AnalyzerOptions): AnalyzerTrace {
+    return buildAnalyzerTrace(
+      applyFault(this.preset.circuit, this.hiddenFault),
+      this.inputHistory(),
+      nodes,
+      options,
+    );
   }
 
   /** Last logged reading for a node, or null before it has been probed. */
@@ -128,23 +180,21 @@ export class LabAttempt {
   }
 
   /** Log one logic-probe reading and remove inconsistent suspects. */
-  probe(node: string): ProbeObservation {
-    const value = this.readNode(node);
-    const observation: ProbeObservation = {
-      t: this.probeCount * 10,
-      inputs: { ...this.inputs },
-      node,
-      value,
-    };
+  probe(node: string, time?: number): ProbeObservation {
+    const at = time ?? this.currentTime;
+    const inputs = this.inputsAt(at);
+    const value = this.readNode(node, at, inputs);
+    const observation: ProbeObservation = { t: at, inputs, node, value };
     this.observations.push(observation);
-    this.remaining = filterSuspects(this.remaining, [observation], this.preset.circuit);
+    this.observations = [...this.observations].sort((a, b) => (a.t ?? 0) - (b.t ?? 0));
+    this.remaining = filterSuspects(this.suspects, this.observations, this.preset.circuit);
     this.remainingCounts.push(this.remaining.length);
 
     if (this.prediction !== null) {
       this.predictionRecords.push({ predicted: this.prediction, actual: value });
       this.prediction = null;
     }
-    this.message = `Probe ${node}: ${value}. ${this.remaining.length} suspects remain.`;
+    this.message = `Probe ${node} at t=${at}: ${value}. ${this.remaining.length} suspects remain.`;
     return observation;
   }
 

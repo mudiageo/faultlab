@@ -4,6 +4,7 @@ export const flags = {
   scoring: true,
   twoDView: true,
   bench3d: true,
+  logicAnalyzer: true,
 
   // In progress / gated until ready
   analog: false,
