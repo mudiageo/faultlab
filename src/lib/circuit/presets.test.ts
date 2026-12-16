@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
+  allCircuitPresets,
   allPresets,
   c1GatePresets,
   c1Not,
@@ -11,15 +12,24 @@ import {
   c2Presets,
   c2RippleAdder4,
   c3Counter2,
+  c4DividerLoad,
+  c4Follower,
+  c4Inverting,
+  c4NonInverting,
+  c4Presets,
+  c4RcLowPass,
   c3Dff,
   c3Jkff,
   c3Presets,
   c3SrLatch,
 } from "./presets";
 
-function assertValidPreset(preset: { id: string; inputs: string[]; outputs: string[]; circuit: { version: number; kind: string; components: { id: string; pins: { id: string }[] }[]; nets: { id: string; pins: string[] }[] } }) {
+function assertValidPreset(
+  preset: { id: string; inputs: string[]; outputs: string[]; circuit: { version: number; kind: string; components: { id: string; pins: { id: string }[] }[]; nets: { id: string; pins: string[] }[] } },
+  expectedKind = "digital",
+) {
   expect(preset.circuit.version).toBe(1);
-  expect(preset.circuit.kind).toBe("digital");
+  expect(preset.circuit.kind).toBe(expectedKind);
   const compIds = new Set(preset.circuit.components.map((c) => c.id));
   expect(compIds.size).toBe(preset.circuit.components.length);
   const netIds = new Set(preset.circuit.nets.map((n) => n.id));
@@ -121,10 +131,40 @@ describe("C3 presets", () => {
   });
 });
 
+describe("C4 analog presets", () => {
+  it("includes all required analog circuits", () => {
+    const ids = c4Presets.map((preset) => preset.id).sort();
+    expect(ids).toEqual([
+      "c4-divider-load",
+      "c4-follower",
+      "c4-inverting",
+      "c4-non-inverting",
+      "c4-rc-low-pass",
+    ]);
+  });
+
+  it("are structurally valid analog circuits", () => {
+    for (const preset of c4Presets) assertValidPreset(preset, "analog");
+  });
+
+  it("have expected IO shapes", () => {
+    for (const preset of c4Presets) {
+      expect(preset.inputs).toEqual(["vin"]);
+      expect(preset.outputs).toEqual(["vout"]);
+    }
+  });
+});
+
 describe("preset registry", () => {
-  it("exports all presets with unique ids", () => {
+  it("exports all digital presets with unique ids", () => {
     const ids = allPresets.map((p) => p.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(allPresets.length).toBe(c1GatePresets.length + c2Presets.length + c3Presets.length);
+  });
+
+  it("exports every shipped preset once", () => {
+    const ids = allCircuitPresets.map((p) => p.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(allCircuitPresets.length).toBe(allPresets.length + c4Presets.length);
   });
 });

@@ -54,7 +54,7 @@ export class LabStore {
 		})
 	);
 	selectedNode = $state<string | null>(null);
-	predictionChoice = $state<'none' | LogicValue>('none');
+	predictionChoice = $state<'none' | LogicValue | number | string>('none');
 	guessTarget = $state('');
 	guessKind = $state<Fault['kind']>('sa0');
 	guessTo = $state('');
@@ -173,11 +173,11 @@ export class LabStore {
 		return this.attempt.analyzerTrace(nodes, options);
 	}
 
-	inputsAt(time: number): Record<string, LogicValue> {
+	inputsAt(time: number): Record<string, LogicValue | number> {
 		return this.attempt.inputsAt(time);
 	}
 
-	setPrediction(value: 'none' | LogicValue): void {
+	setPrediction(value: 'none' | LogicValue | number | string): void {
 		this.predictionChoice = value;
 	}
 

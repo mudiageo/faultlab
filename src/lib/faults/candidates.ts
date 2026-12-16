@@ -1,5 +1,16 @@
 import type { Circuit, CircuitPreset, Fault } from "../circuit/types";
-import { RACE_TARGET_TYPES, TWO_INPUT_GATES, applyFault } from "./apply";
+import {
+  ANALOG_RESISTIVE_TYPES,
+  RACE_TARGET_TYPES,
+  TWO_INPUT_GATES,
+  applyFault,
+} from "./apply";
+import {
+  analogFaultSignature,
+  analogFirstDifference,
+  analogOutputTable,
+  type AnalogValidityOptions,
+} from "./analogValidity";
 import { firstDifference, faultSignature, outputTable, type ValidityOptions } from "./validity";
 
 function raceDelay(component: Circuit["components"][number]): number {
@@ -8,8 +19,41 @@ function raceDelay(component: Circuit["components"][number]): number {
   return Math.max(12, existing * 4 + 8);
 }
 
-/** Every F1-F4 fault that can be described for this circuit, valid or not. */
+export type CandidateOptions = ValidityOptions & AnalogValidityOptions;
+
+/** F5/F6 faults that can be described for an analog circuit, valid or not. */
+function analogFaultCandidates(circuit: Circuit): Fault[] {
+  const faults: Fault[] = [];
+  for (const component of circuit.components) {
+    if (component.type === "ground") {
+      faults.push({
+        id: `floatGnd-${component.id}`,
+        kind: "floatGnd",
+        target: component.id,
+        label: `Floating ground: ${component.id}`,
+      });
+      continue;
+    }
+    const resistive = component.type as (typeof ANALOG_RESISTIVE_TYPES)[number];
+    if (ANALOG_RESISTIVE_TYPES.includes(resistive)) {
+      const raw = component.params?.resistance;
+      const current = typeof raw === "number" && Number.isFinite(raw) && raw > 0 ? raw : 1_000;
+      const resistance = Math.max(100, current / 10);
+      faults.push({
+        id: `loading-${component.id}`,
+        kind: "loading",
+        target: component.id,
+        params: { resistance },
+        label: `Impedance mismatch: ${component.id} loaded to ${resistance}Ω`,
+      });
+    }
+  }
+  return faults;
+}
+
+/** Every fault that can be described for this circuit, valid or not. */
 export function rawFaultCandidates(circuit: Circuit): Fault[] {
+  if (circuit.kind === "analog") return analogFaultCandidates(circuit);
   const faults: Fault[] = [];
 
   for (const component of circuit.components) {
@@ -65,8 +109,15 @@ export function observableFaults(
   circuit: Circuit,
   inputs: string[],
   outputs: string[],
-  options: ValidityOptions = {},
+  options: CandidateOptions = {},
 ): Fault[] {
+  if (circuit.kind === "analog") {
+    const healthy = analogOutputTable(circuit, inputs, outputs, options);
+    return analogFaultCandidates(circuit).filter((fault) => {
+      const faulty = applyFault(circuit, fault);
+      return analogFirstDifference(faulty, healthy, inputs, outputs, options) !== null;
+    });
+  }
   const healthy = outputTable(circuit, inputs, outputs, options);
   return rawFaultCandidates(circuit).filter((fault) => {
     const faulty = applyFault(circuit, fault);
@@ -74,7 +125,7 @@ export function observableFaults(
   });
 }
 
-export function observablePresetFaults(preset: CircuitPreset, options: ValidityOptions = {}): Fault[] {
+export function observablePresetFaults(preset: CircuitPreset, options: CandidateOptions = {}): Fault[] {
   return observableFaults(preset.circuit, preset.inputs, preset.outputs, options);
 }
 
@@ -86,11 +137,14 @@ export function groupBySignature(
   faults: Fault[],
   inputs: string[],
   outputs: string[],
-  options: ValidityOptions = {},
+  options: CandidateOptions = {},
 ): FaultGroup[] {
   const groups = new Map<string, Fault[]>();
   for (const fault of faults) {
-    const signature = faultSignature(circuit, fault, inputs, outputs, options);
+    const signature =
+      circuit.kind === "analog"
+        ? analogFaultSignature(circuit, fault, inputs, outputs, options)
+        : faultSignature(circuit, fault, inputs, outputs, options);
     const group = groups.get(signature) ?? [];
     group.push(fault);
     groups.set(signature, group);

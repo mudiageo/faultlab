@@ -2,7 +2,7 @@
 
 ```
 src/lib/sim/digital   event-driven, three-valued (0,1,X), per-gate delay
-src/lib/sim/analog    netlist builder + ngspice WASM (eecircuit-engine) in a Web Worker
+src/lib/sim/analog    pure-TS MNA netlist solver (ideal region; no external SPICE dependency)
 src/lib/faults        apply fault to a circuit copy
 src/lib/scoring       suspects, information gain, score
 src/lib/circuit       types, presets, store
@@ -12,7 +12,7 @@ src/lib/ai            provider interface, Gemini, rule-based fallback
 src/lib/db            Dexie (device), Drizzle (server)
 ```
 
-Check the eecircuit-engine licence (and ngspice's) before shipping and credit both.
+No external SPICE engine is shipped, so there is no ngspice/eecircuit licence to include.
 Lazy-load the 3D and analog code so the first load stays small.
 
 ## Circuit model

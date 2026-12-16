@@ -14,7 +14,7 @@
 		store.attempt.preset.circuit.components.filter((c) => c.type === 'switch')
 	);
 
-	function readingText(value: LogicValue | null): string {
+	function readingText(value: LogicValue | number | null): string {
 		return value === null ? '—' : String(value);
 	}
 

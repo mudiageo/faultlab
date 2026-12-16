@@ -13,7 +13,7 @@
 | [x]  | T09 | 3D bench, view switch, 2D fallback                         | T06   | 13 Dec    |
 | [x]  | T10 | Sequential circuits, race faults                           | T05   | 13 Dec    |
 | [x]  | T11 | Logic analyzer                                             | T10   | 13 Dec    |
-| [ ]  | T12 | Analog engine, presets, F5-F6                              | T05   | 14 Dec    |
+| [x]  | T12 | Analog engine, presets, F5-F6                              | T05   | 14 Dec    |
 | [ ]  | T13 | Oscilloscope                                               | T12   | 14 Dec    |
 | [ ]  | T14 | Server data, teacher sign-in, classes, assignments         | T07   | 14 Dec    |
 | [ ]  | T15 | Dashboard, replay, export                                  | T14   | 15 Dec    |
@@ -38,3 +38,4 @@
 - 2026-12-16: T09 complete: lazy-loaded Threlte bench with orbit/zoom, reset camera, accessible pin probe panel, shared-store view switch and WebGL/low-FPS fallback to 2D. Next: T10 sequential circuits and race faults. Known: Playwright browser smoke still skipped locally; alias/adapter warnings remain; 3D was validated by type check/build and pure tests, not a real browser GPU run.
 - 2026-12-16: T10 complete: stateful SR latch, DFF, JKFF, 2-bit counter and clock in the pure simulator, C3 presets and levels, F4 delay faults, and probe history replay for sequential attempts. Next: T11 logic analyzer. Known: timing UI is still the basic 10-unit-per-probe step until T11; Playwright smoke remains skipped; alias/adapter warnings remain.
 - 2026-12-16: T11 complete: accessible multi-channel analyzer with zoom, cursor, waveform cells and time-stamped probes; pure trace builder and time-aware suspect replay. Next: T12 analog engine, presets and F5-F6. Known: Playwright browser smoke still skipped locally; alias/adapter warnings remain.
+- 2026-12-16: T12 complete: pure-TS MNA analog solver with ideal op-amps, RC AC response and waveform sampling; C4 presets, F5 floating-ground and F6 loading faults, analog validity/suspect filtering and greedy benchmark. Next: T13 oscilloscope. Known: analog flag stays off until the UI lands; Playwright browser smoke still skipped locally; alias/adapter warnings remain.

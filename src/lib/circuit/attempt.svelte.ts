@@ -2,6 +2,7 @@ import type { CircuitPreset, Fault, LogicValue } from "./types";
 import { observableFaults } from "../faults/candidates";
 import type { ValidityOptions } from "../faults/validity";
 import { applyFault } from "../faults/apply";
+import { analogNodeValue } from "../faults/analogValidity";
 import { DigitalSimulator, type DigitalChange } from "../sim/digital/simulator";
 import { toLogicValue } from "../sim/digital/logic";
 import {
@@ -53,12 +54,12 @@ export class LabAttempt {
   readonly bestProbeCount: number;
   readonly probeGap = 10;
 
-  inputs = $state<Record<string, LogicValue>>({});
+  inputs = $state<Record<string, LogicValue | number>>({});
   observations = $state<ProbeObservation[]>([]);
   remaining = $state<Suspect[]>([]);
   remainingCounts = $state<number[]>([]);
   wrongGuesses = $state(0);
-  prediction = $state<LogicValue | null>(null);
+  prediction = $state<LogicValue | number | string | null>(null);
   predictionRecords = $state<PredictionRecord[]>([]);
   diagnosis = $state<DiagnosisChoice | null>(null);
   done = $state(false);
@@ -97,11 +98,25 @@ export class LabAttempt {
   }
 
   setInput(id: string, value: LogicValue | number | boolean): void {
+    if (this.preset.circuit.kind === "analog") {
+      const voltage = typeof value === "boolean" ? (value ? 1 : 0) : Number(value);
+      this.inputs[id] = Number.isFinite(voltage) ? voltage : 0;
+      return;
+    }
     this.inputs[id] = toLogicValue(value);
   }
 
   toggleInput(id: string): void {
     this.setInput(id, this.inputs[id] === 1 ? 0 : 1);
+  }
+
+  private analogInputs(values: Record<string, LogicValue | number>): Record<string, number> {
+    return Object.fromEntries(
+      Object.entries(values).map(([id, value]) => [
+        id,
+        typeof value === "boolean" ? (value ? 1 : 0) : Number(value) || 0,
+      ]),
+    );
   }
 
   /** Next sample time used by the logic probe and analyzer. */
@@ -137,8 +152,9 @@ export class LabAttempt {
     return changes.sort((a, b) => a.t - b.t);
   }
 
-  /** Switch values in force at a given analyzer time. */
-  inputsAt(time: number): Record<string, LogicValue> {
+  /** Input values in force at a given time (analog sources are steady here). */
+  inputsAt(time: number): Record<string, LogicValue | number> {
+    if (this.preset.circuit.kind === "analog") return { ...this.inputs };
     const defaults = Object.fromEntries(
       this.preset.inputs.map((id) => [id, 0 as LogicValue]),
     );
@@ -149,8 +165,15 @@ export class LabAttempt {
   }
 
   /** Value at a node with the hidden fault applied, replaying probe history. */
-  readNode(node: string, time = this.currentTime, inputs = this.inputsAt(time)): LogicValue {
+  readNode(
+    node: string,
+    time = this.currentTime,
+    inputs = this.inputsAt(time),
+  ): LogicValue | number {
     const faulty = applyFault(this.preset.circuit, this.hiddenFault);
+    if (this.preset.circuit.kind === "analog") {
+      return analogNodeValue(faulty, node, this.analogInputs(inputs), { time });
+    }
     const sim = new DigitalSimulator(faulty);
     for (const change of this.inputHistory()) {
       if (change.t > time) break;
@@ -163,6 +186,9 @@ export class LabAttempt {
 
   /** Timed samples for the analyzer; hidden fault stays inside the simulation. */
   analyzerTrace(nodes: AnalyzerNode[], options?: AnalyzerOptions): AnalyzerTrace {
+    if (this.preset.circuit.kind === "analog") {
+      throw new Error("Use the oscilloscope for analog circuits");
+    }
     return buildAnalyzerTrace(
       applyFault(this.preset.circuit, this.hiddenFault),
       this.inputHistory(),
@@ -172,9 +198,12 @@ export class LabAttempt {
   }
 
   /** Last logged reading for a node, or null before it has been probed. */
-  lastReading(node: string): LogicValue | null {
+  lastReading(node: string): LogicValue | number | null {
     for (let i = this.observations.length - 1; i >= 0; i -= 1) {
-      if (this.observations[i].node === node) return this.observations[i].value as LogicValue;
+      const value = this.observations[i].value;
+      if (this.observations[i].node === node) {
+        return Array.isArray(value) ? null : (value as LogicValue | number);
+      }
     }
     return null;
   }

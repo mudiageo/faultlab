@@ -4,7 +4,7 @@
 
 	let { store }: { store: LabStore } = $props();
 
-	function readingText(value: LogicValue | null): string {
+	function readingText(value: LogicValue | number | null): string {
 		return value === null ? '—' : String(value);
 	}
 

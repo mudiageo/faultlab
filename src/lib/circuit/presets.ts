@@ -1,4 +1,21 @@
 import type { Circuit, CircuitPreset, Component, Net, Pin } from "./types";
+import {
+  c4DividerLoad,
+  c4Follower,
+  c4Inverting,
+  c4NonInverting,
+  c4Presets,
+  c4RcLowPass,
+} from "./analogPresets";
+
+export {
+  c4DividerLoad,
+  c4Follower,
+  c4Inverting,
+  c4NonInverting,
+  c4Presets,
+  c4RcLowPass,
+};
 
 const pos = (x: number, y: number) => ({ x, y });
 
@@ -747,4 +764,7 @@ export const c3Counter2: CircuitPreset = {
 };
 
 export const c3Presets = [c3SrLatch, c3Dff, c3Jkff, c3Counter2] as const;
+/** Digital-only registry used by the digital simulator and scoring tests. */
 export const allPresets = [...c1GatePresets, ...c2Presets, ...c3Presets] as const;
+/** Every shipped preset, including analog C4. */
+export const allCircuitPresets = [...allPresets, ...c4Presets] as const;

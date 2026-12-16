@@ -1,11 +1,20 @@
 import type { Circuit, LogicValue } from "../circuit/types";
 import { applyFault } from "../faults/apply";
 import { inputPatterns, type ValidityOptions } from "../faults/validity";
+import {
+  analogInputAssignments,
+  type AnalogInputs,
+} from "../faults/analogValidity";
+import type { CandidateOptions } from "../faults/candidates";
+import { AnalogSimulator } from "../sim/analog/simulator";
 import { DigitalSimulator, type SimOptions } from "../sim/digital/simulator";
 import type { InputAssignment } from "../faults/validity";
 import type { Suspect } from "./suspects";
 
-export type StrategyProbe = { node: string; inputs: InputAssignment };
+export type StrategyProbe = {
+  node: string;
+  inputs: Record<string, LogicValue | number | boolean>;
+};
 export type StrategyResult = {
   probeCount: number;
   remaining: number;
@@ -34,6 +43,70 @@ function simOptionsFor(patterns: number[][], gap: number, base?: SimOptions): Si
   };
 }
 
+function analogBestStrategy(
+  suspects: Suspect[],
+  circuit: Circuit,
+  inputs: string[],
+  probeNodes: string[],
+  options: CandidateOptions,
+): StrategyResult {
+  if (suspects.length <= 1 || probeNodes.length === 0) {
+    return { probeCount: 0, remaining: suspects.length, probes: [] };
+  }
+
+  const assignments = analogInputAssignments(inputs, options);
+  const frequency = options.frequency ?? 0;
+  const table: number[][] = suspects.map((suspect) => {
+    const faulty = applyFault(circuit, suspect.representative);
+    const sim = new AnalogSimulator(faulty);
+    return assignments.flatMap((assignment) =>
+      probeNodes.map((node) =>
+        frequency > 0
+          ? sim.magnitude(node, assignment as AnalogInputs, { frequency })
+          : sim.voltage(node, assignment as AnalogInputs),
+      ),
+    );
+  });
+
+  let remaining = suspects.map((_, index) => index);
+  const used = new Set<number>();
+  const probes: StrategyProbe[] = [];
+
+  while (remaining.length > 1) {
+    let best: { key: number; expected: number; largest: number[] } | undefined;
+    for (let key = 0; key < assignments.length * probeNodes.length; key += 1) {
+      if (used.has(key)) continue;
+      const groups = new Map<number, number[]>();
+      for (const suspectIndex of remaining) {
+        const bucket = Math.round(table[suspectIndex][key] * 1000);
+        const group = groups.get(bucket) ?? [];
+        group.push(suspectIndex);
+        groups.set(bucket, group);
+      }
+      const expected =
+        [...groups.values()].reduce((sum, group) => sum + group.length ** 2, 0) /
+        remaining.length;
+      const largest = [...groups.values()].sort((a, b) => b.length - a.length)[0];
+      if (
+        !best ||
+        expected < best.expected ||
+        (expected === best.expected && largest.length < best.largest.length)
+      ) {
+        best = { key, expected, largest };
+      }
+    }
+    if (!best || best.largest.length >= remaining.length) break;
+    used.add(best.key);
+    probes.push({
+      node: probeNodes[best.key % probeNodes.length],
+      inputs: assignments[Math.floor(best.key / probeNodes.length)],
+    });
+    remaining = best.largest;
+  }
+
+  return { probeCount: probes.length, remaining: remaining.length, probes };
+}
+
 /**
  * Greedy best strategy used only as a scoring benchmark (ARCHITECTURE).
  * At each step we pick the (input, node) probe with the lowest expected
@@ -44,9 +117,12 @@ export function bestStrategy(
   circuit: Circuit,
   inputs: string[],
   probeNodes: string[],
-  options: ValidityOptions = {},
+  options: CandidateOptions = {},
 ): StrategyResult {
   if (suspects.length <= 1) return { probeCount: 0, remaining: suspects.length, probes: [] };
+  if (circuit.kind === "analog") {
+    return analogBestStrategy(suspects, circuit, inputs, probeNodes, options);
+  }
 
   const gap = options.gap ?? 10;
   const patterns = inputPatterns(inputs.length, options);

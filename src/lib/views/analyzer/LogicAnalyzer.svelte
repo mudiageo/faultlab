@@ -140,10 +140,10 @@
 		return value === 'X' ? 'X (unknown)' : String(value);
 	}
 
-	function formatInputs(inputs: Record<string, 0 | 1 | 'X'>): string {
+	function formatInputs(inputs: Record<string, 0 | 1 | 'X' | number>): string {
 		const entries = Object.entries(inputs);
 		if (entries.length === 0) return 'none';
-		return entries.map(([name, value]) => `${name}=${value}`).join(', ');
+		return entries.map(([name, value]) => `${name}=${String(value)}`).join(', ');
 	}
 
 	const probeDisabled = $derived(store.attempt.done || visibleNodes.length === 0);

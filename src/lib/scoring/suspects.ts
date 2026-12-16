@@ -1,7 +1,11 @@
 import type { Circuit, Fault, LogicValue, Observation } from "../circuit/types";
-import { groupBySignature } from "../faults/candidates";
+import { groupBySignature, type CandidateOptions } from "../faults/candidates";
 import { applyFault } from "../faults/apply";
-import type { ValidityOptions } from "../faults/validity";
+import {
+  analogNodeValue,
+  analogValuesMatch,
+  type AnalogInputs,
+} from "../faults/analogValidity";
 import { DigitalSimulator } from "../sim/digital/simulator";
 import { toLogicValue } from "../sim/digital/logic";
 
@@ -20,7 +24,7 @@ export type ProbeObservation = {
   value: number | LogicValue | boolean;
 };
 
-export type SuspectOptions = ValidityOptions;
+export type SuspectOptions = CandidateOptions;
 
 /** Group candidate faults into answer classes (spec S1). */
 export function createSuspects(
@@ -42,11 +46,42 @@ function matchesValue(actual: LogicValue, expected: ProbeObservation["value"]): 
   return actual === toLogicValue(expected);
 }
 
+function analogInputsFor(observation: ProbeObservation): AnalogInputs {
+  return Object.fromEntries(
+    Object.entries(observation.inputs)
+      .map(([id, value]) => [id, typeof value === "boolean" ? (value ? 1 : 0) : Number(value)])
+      .filter(([, value]) => Number.isFinite(value)),
+  );
+}
+
+function filterAnalogSuspects(
+  suspects: Suspect[],
+  observations: ProbeObservation[],
+  circuit: Circuit,
+  options: SuspectOptions,
+): Suspect[] {
+  return suspects.filter((suspect) => {
+    const faulty = applyFault(circuit, suspect.representative);
+    for (const observation of observations) {
+      if (Array.isArray(observation.value)) continue;
+      const expected = Number(observation.value);
+      if (!Number.isFinite(expected)) return false;
+      const actual = analogNodeValue(faulty, observation.node, analogInputsFor(observation), {
+        frequency: options.frequency,
+        tolerance: options.tolerance,
+        time: observation.t,
+      });
+      if (!analogValuesMatch(actual, expected, options.tolerance)) return false;
+    }
+    return true;
+  });
+}
+
 /**
  * Keep suspects consistent with every probe so far.
  *
- * Observations are replayed in time order. When `t` is present it is the
- * exact sample time; older untimed probes fall back to one gap per probe.
+ * Digital observations are replayed in time order. Analog observations use
+ * a relative tolerance (spec C4) and the same hidden-fault replay.
  */
 export function filterSuspects(
   suspects: Suspect[],
@@ -55,6 +90,9 @@ export function filterSuspects(
   options: SuspectOptions = {},
 ): Suspect[] {
   if (observations.length === 0) return [...suspects];
+  if (circuit.kind === "analog") {
+    return filterAnalogSuspects(suspects, observations, circuit, options);
+  }
   const gap = options.gap ?? 10;
   const timed = observations.map((observation, index) => ({
     observation,
