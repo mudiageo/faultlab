@@ -1,5 +1,44 @@
 import { describe, expect, it } from "vite-plus/test";
-import { c1GatePresets, c1Not } from "./presets";
+import {
+  allPresets,
+  c1GatePresets,
+  c1Not,
+  c2Decoder2to4,
+  c2FullAdder,
+  c2HalfAdder,
+  c2Mux2to1,
+  c2Mux4to1,
+  c2Presets,
+  c2RippleAdder4,
+} from "./presets";
+
+function assertValidPreset(preset: { id: string; inputs: string[]; outputs: string[]; circuit: { version: number; kind: string; components: { id: string; pins: { id: string }[] }[]; nets: { id: string; pins: string[] }[] } }) {
+  expect(preset.circuit.version).toBe(1);
+  expect(preset.circuit.kind).toBe("digital");
+  const compIds = new Set(preset.circuit.components.map((c) => c.id));
+  expect(compIds.size).toBe(preset.circuit.components.length);
+  const netIds = new Set(preset.circuit.nets.map((n) => n.id));
+  expect(netIds.size).toBe(preset.circuit.nets.length);
+  const pinRefs = new Set(
+    preset.circuit.components.flatMap((c) => c.pins.map((p) => `${c.id}.${p.id}`)),
+  );
+  // all net refs exist
+  for (const n of preset.circuit.nets) {
+    expect(n.pins.length).toBeGreaterThan(1);
+    for (const ref of n.pins) expect(pinRefs.has(ref), `${preset.id} missing ref ${ref}`).toBe(true);
+  }
+  // no pin connected to two nets
+  const seen = new Set<string>();
+  for (const n of preset.circuit.nets) {
+    for (const ref of n.pins) {
+      expect(seen.has(ref), `${preset.id} duplicate ref ${ref}`).toBe(false);
+      seen.add(ref);
+    }
+  }
+  // declared inputs/outputs exist as components
+  for (const id of preset.inputs) expect(compIds.has(id), `${preset.id} missing input ${id}`).toBe(true);
+  for (const id of preset.outputs) expect(compIds.has(id), `${preset.id} missing output ${id}`).toBe(true);
+}
 
 describe("C1 gate presets", () => {
   it("includes all required gate presets", () => {
@@ -7,22 +46,53 @@ describe("C1 gate presets", () => {
     expect(ids).toEqual(["c1-and", "c1-nand", "c1-nor", "c1-not", "c1-or", "c1-xnor", "c1-xor"]);
   });
 
-  it("uses digital circuit version 1 and valid refs", () => {
-    for (const preset of c1GatePresets) {
-      expect(preset.circuit.version).toBe(1);
-      expect(preset.circuit.kind).toBe("digital");
-      const pinRefs = new Set(
-        preset.circuit.components.flatMap((c) => c.pins.map((p) => `${c.id}.${p.id}`)),
-      );
-      for (const n of preset.circuit.nets) {
-        expect(n.pins.length).toBeGreaterThan(1);
-        for (const ref of n.pins) expect(pinRefs.has(ref)).toBe(true);
-      }
-    }
+  it("are structurally valid", () => {
+    for (const preset of c1GatePresets) assertValidPreset(preset);
   });
 
   it("NOT preset has one input and one output", () => {
     expect(c1Not.inputs).toEqual(["sw-a"]);
     expect(c1Not.outputs).toEqual(["lamp-out"]);
+  });
+});
+
+describe("C2 presets", () => {
+  it("includes required C2 presets", () => {
+    const ids = c2Presets.map((p) => p.id).sort();
+    expect(ids).toEqual([
+      "c2-decoder-2to4",
+      "c2-full-adder",
+      "c2-half-adder",
+      "c2-mux-2to1",
+      "c2-mux-4to1",
+      "c2-ripple-adder-4",
+    ]);
+  });
+
+  it("are structurally valid", () => {
+    for (const preset of c2Presets) assertValidPreset(preset);
+  });
+
+  it("has expected IO shapes", () => {
+    expect(c2HalfAdder.inputs).toHaveLength(2);
+    expect(c2HalfAdder.outputs).toHaveLength(2);
+    expect(c2FullAdder.inputs).toHaveLength(3);
+    expect(c2FullAdder.outputs).toHaveLength(2);
+    expect(c2Mux2to1.inputs).toHaveLength(3);
+    expect(c2Mux2to1.outputs).toHaveLength(1);
+    expect(c2Mux4to1.inputs).toHaveLength(6);
+    expect(c2Mux4to1.outputs).toHaveLength(1);
+    expect(c2Decoder2to4.inputs).toHaveLength(2);
+    expect(c2Decoder2to4.outputs).toHaveLength(4);
+    expect(c2RippleAdder4.inputs).toHaveLength(9); // A0-3,B0-3,Cin
+    expect(c2RippleAdder4.outputs).toHaveLength(5); // S0-3,Cout
+  });
+});
+
+describe("preset registry", () => {
+  it("exports all presets with unique ids", () => {
+    const ids = allPresets.map((p) => p.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(allPresets.length).toBe(c1GatePresets.length + c2Presets.length);
   });
 });

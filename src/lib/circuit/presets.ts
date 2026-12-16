@@ -463,3 +463,115 @@ export const c2Mux4to1: CircuitPreset = {
     ],
   ),
 };
+
+// C2: 2-to-4 decoder (A1,A0 -> Y0..Y3), active-high outputs
+export const c2Decoder2to4: CircuitPreset = {
+  id: "c2-decoder-2to4",
+  label: "2-to-4 decoder",
+  description: "Decodes A1/A0 into one active-high output Y0-Y3.",
+  inputs: ["sw-a1", "sw-a0"],
+  outputs: ["lamp-y0", "lamp-y1", "lamp-y2", "lamp-y3"],
+  circuit: makeCircuit(
+    "c2-decoder-2to4",
+    "2-to-4 decoder",
+    [
+      sw("sw-a1", "A1", 0, 0),
+      sw("sw-a0", "A0", 0, 80),
+      gateNot("not-a1", 140, 0),
+      gateNot("not-a0", 140, 80),
+      gate2("and-y0", "and", 320, 0),
+      gate2("and-y1", "and", 320, 90),
+      gate2("and-y2", "and", 320, 180),
+      gate2("and-y3", "and", 320, 270),
+      lamp("lamp-y0", "Y0", 500, 0),
+      lamp("lamp-y1", "Y1", 500, 90),
+      lamp("lamp-y2", "Y2", 500, 180),
+      lamp("lamp-y3", "Y3", 500, 270),
+    ],
+    [
+      net("n-a1", ["sw-a1.out", "not-a1.in", "and-y2.a", "and-y3.a"], "A1"),
+      net("n-a0", ["sw-a0.out", "not-a0.in", "and-y1.b", "and-y3.b"], "A0"),
+      net("n-na1", ["not-a1.out", "and-y0.a", "and-y1.a"], "NOT_A1"),
+      net("n-na0", ["not-a0.out", "and-y0.b", "and-y2.b"], "NOT_A0"),
+      net("n-y0", ["and-y0.out", "lamp-y0.in"], "Y0"),
+      net("n-y1", ["and-y1.out", "lamp-y1.in"], "Y1"),
+      net("n-y2", ["and-y2.out", "lamp-y2.in"], "Y2"),
+      net("n-y3", ["and-y3.out", "lamp-y3.in"], "Y3"),
+    ],
+  ),
+};
+
+// C2: 4-bit ripple adder (A3..A0 + B3..B0 + Cin -> S3..S0, Cout)
+export const c2RippleAdder4: CircuitPreset = {
+  id: "c2-ripple-adder-4",
+  label: "4-bit ripple adder",
+  description: "Adds two 4-bit numbers with carry-in; outputs 4-bit sum and carry-out.",
+  inputs: ["sw-a0", "sw-a1", "sw-a2", "sw-a3", "sw-b0", "sw-b1", "sw-b2", "sw-b3", "sw-cin"],
+  outputs: ["lamp-s0", "lamp-s1", "lamp-s2", "lamp-s3", "lamp-cout"],
+  circuit: makeCircuit(
+    "c2-ripple-adder-4",
+    "4-bit ripple adder",
+    [
+      sw("sw-a0", "A0", 0, 0), sw("sw-b0", "B0", 0, 60),
+      sw("sw-a1", "A1", 0, 160), sw("sw-b1", "B1", 0, 220),
+      sw("sw-a2", "A2", 0, 320), sw("sw-b2", "B2", 0, 380),
+      sw("sw-a3", "A3", 0, 480), sw("sw-b3", "B3", 0, 540),
+      sw("sw-cin", "Cin", 0, -60),
+      // bit 0
+      gate2("fa0-xor1", "xor", 160, 20), gate2("fa0-xor2", "xor", 320, 20),
+      gate2("fa0-and1", "and", 320, 90), gate2("fa0-and2", "and", 320, 150), gate2("fa0-or", "or", 480, 120),
+      lamp("lamp-s0", "S0", 500, 20),
+      // bit 1
+      gate2("fa1-xor1", "xor", 160, 180), gate2("fa1-xor2", "xor", 320, 180),
+      gate2("fa1-and1", "and", 320, 250), gate2("fa1-and2", "and", 320, 310), gate2("fa1-or", "or", 480, 280),
+      lamp("lamp-s1", "S1", 500, 180),
+      // bit 2
+      gate2("fa2-xor1", "xor", 160, 340), gate2("fa2-xor2", "xor", 320, 340),
+      gate2("fa2-and1", "and", 320, 410), gate2("fa2-and2", "and", 320, 470), gate2("fa2-or", "or", 480, 440),
+      lamp("lamp-s2", "S2", 500, 340),
+      // bit 3
+      gate2("fa3-xor1", "xor", 160, 500), gate2("fa3-xor2", "xor", 320, 500),
+      gate2("fa3-and1", "and", 320, 570), gate2("fa3-and2", "and", 320, 630), gate2("fa3-or", "or", 480, 600),
+      lamp("lamp-s3", "S3", 500, 500),
+      lamp("lamp-cout", "COUT", 640, 600),
+    ],
+    [
+      // bit 0
+      net("n-a0", ["sw-a0.out", "fa0-xor1.a", "fa0-and2.a"], "A0"),
+      net("n-b0", ["sw-b0.out", "fa0-xor1.b", "fa0-and2.b"], "B0"),
+      net("n-fa0-axorb", ["fa0-xor1.out", "fa0-xor2.a", "fa0-and1.a"], "FA0_AXORB"),
+      net("n-cin", ["sw-cin.out", "fa0-xor2.b", "fa0-and1.b"], "CIN"),
+      net("n-s0", ["fa0-xor2.out", "lamp-s0.in"], "S0"),
+      net("n-fa0-and1", ["fa0-and1.out", "fa0-or.a"], "FA0_AND1"),
+      net("n-fa0-and2", ["fa0-and2.out", "fa0-or.b"], "FA0_AND2"),
+      net("n-c1", ["fa0-or.out", "fa1-xor2.b", "fa1-and1.b"], "C1"),
+      // bit 1
+      net("n-a1", ["sw-a1.out", "fa1-xor1.a", "fa1-and2.a"], "A1"),
+      net("n-b1", ["sw-b1.out", "fa1-xor1.b", "fa1-and2.b"], "B1"),
+      net("n-fa1-axorb", ["fa1-xor1.out", "fa1-xor2.a", "fa1-and1.a"], "FA1_AXORB"),
+      net("n-s1", ["fa1-xor2.out", "lamp-s1.in"], "S1"),
+      net("n-fa1-and1", ["fa1-and1.out", "fa1-or.a"], "FA1_AND1"),
+      net("n-fa1-and2", ["fa1-and2.out", "fa1-or.b"], "FA1_AND2"),
+      net("n-c2", ["fa1-or.out", "fa2-xor2.b", "fa2-and1.b"], "C2"),
+      // bit 2
+      net("n-a2", ["sw-a2.out", "fa2-xor1.a", "fa2-and2.a"], "A2"),
+      net("n-b2", ["sw-b2.out", "fa2-xor1.b", "fa2-and2.b"], "B2"),
+      net("n-fa2-axorb", ["fa2-xor1.out", "fa2-xor2.a", "fa2-and1.a"], "FA2_AXORB"),
+      net("n-s2", ["fa2-xor2.out", "lamp-s2.in"], "S2"),
+      net("n-fa2-and1", ["fa2-and1.out", "fa2-or.a"], "FA2_AND1"),
+      net("n-fa2-and2", ["fa2-and2.out", "fa2-or.b"], "FA2_AND2"),
+      net("n-c3", ["fa2-or.out", "fa3-xor2.b", "fa3-and1.b"], "C3"),
+      // bit 3
+      net("n-a3", ["sw-a3.out", "fa3-xor1.a", "fa3-and2.a"], "A3"),
+      net("n-b3", ["sw-b3.out", "fa3-xor1.b", "fa3-and2.b"], "B3"),
+      net("n-fa3-axorb", ["fa3-xor1.out", "fa3-xor2.a", "fa3-and1.a"], "FA3_AXORB"),
+      net("n-s3", ["fa3-xor2.out", "lamp-s3.in"], "S3"),
+      net("n-fa3-and1", ["fa3-and1.out", "fa3-or.a"], "FA3_AND1"),
+      net("n-fa3-and2", ["fa3-and2.out", "fa3-or.b"], "FA3_AND2"),
+      net("n-cout", ["fa3-or.out", "lamp-cout.in"], "COUT"),
+    ],
+  ),
+};
+
+export const c2Presets = [c2HalfAdder, c2FullAdder, c2Mux2to1, c2Mux4to1, c2Decoder2to4, c2RippleAdder4] as const;
+export const allPresets = [...c1GatePresets, ...c2Presets] as const;

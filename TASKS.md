@@ -3,7 +3,7 @@
 | Done | ID  | Task                                                       | Needs | Target    |
 | ---- | --- | ---------------------------------------------------------- | ----- | --------- |
 | [x]  | T01 | Repo, scripts, CI, flags, `.env.example`, deploy empty app | -     | 10 Dec    |
-| [ ]  | T02 | Circuit types and presets C1-C2                            | T01   | 10 Dec    |
+| [x]  | T02 | Circuit types and presets C1-C2                            | T01   | 10 Dec    |
 | [ ]  | T03 | Digital simulator with delays and tests                    | T02   | 11 Dec    |
 | [ ]  | T04 | Faults F1-F3, validity check                               | T03   | 11 Dec    |
 | [ ]  | T05 | Suspect counting and score                                 | T04   | 11 Dec    |
@@ -27,3 +27,4 @@
 
 - 2026-12-10: Plan created. Next: T01.
 - 2026-12-14: T01 scaffolded (SvelteKit+Vite+ scripts, flags, SvelteKit env declarations/direct `$app/env/private` imports, CI via setup-vp, app shell). Checks/tests/build pass. Next: T02 circuit types + presets C1-C2. Known: adapter-auto warns on local build (deploy target handled by platform); `#lib` alias kept via Vite config.
+- 2026-12-16: T02 complete: circuit model types plus C1 gate and C2 adder/mux/decoder presets with structural tests and registry. Next: T03 digital simulator (delays, truth tables). Known: SvelteKit warns about deprecated `config.alias`; adapter-auto warns on local build; drizzle.config/auth.schema have unrelated uncommitted local changes.
