@@ -17,6 +17,10 @@
 			const value = store.attempt.inputs[component.id] ?? 0;
 			return [{ id: component.id, label: component.label ?? component.id, reading: String(value) }];
 		}
+		if (component.type === 'source') {
+			const value = store.attempt.inputs[component.id] ?? 0;
+			return [{ id: component.id, label: component.label ?? component.id, reading: String(value) }];
+		}
 		return component.pins.map((pin) => {
 			const id = `${component.id}.${pin.id}`;
 			return {
@@ -35,7 +39,7 @@
 		return store.selectedNode === node;
 	}
 
-	const inputComponents = $derived(store.attempt.preset.circuit.components.filter((c) => c.type === 'switch'));
+	const inputComponents = $derived(store.attempt.preset.circuit.components.filter((c) => c.type === 'switch' || c.type === 'source'));
 	const otherComponents = $derived(store.attempt.preset.circuit.components.filter((c) => c.type !== 'switch'));
 </script>
 
@@ -103,10 +107,13 @@
 			type="button"
 			class="probe-button"
 			onclick={() => store.probe()}
-			disabled={!store.selectedNode || store.attempt.done}
+			disabled={!store.canProbe}
 		>
 			Probe selected node
 		</button>
+		{#if store.probeLimit !== null}
+			<span class="probe-limit">Probes: {store.probeCount}/{store.probeLimit}</span>
+		{/if}
 	</div>
 
 	<div class="group">

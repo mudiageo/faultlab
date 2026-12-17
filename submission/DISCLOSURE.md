@@ -9,4 +9,4 @@
 - Teacher access: Better Auth email/password with a `TEACHER_EMAILS` allowlist; student join uses nickname-only tokens. No external account or paid service was created locally.
 - Services and hosting: GitHub repository only so far; production host not selected (adapter-auto warns locally)
 - 3D models, icons, sounds: none added yet
-- What I did myself and can explain: [ ]
+- What I did myself and can explain: product/spec decisions, feature selection, local testing/validation, and review of all generated code/changes

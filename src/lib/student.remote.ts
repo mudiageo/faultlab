@@ -40,6 +40,19 @@ export const studentAssignments = query(async () => {
   }));
 });
 
+export const studentAssignment = query("unchecked", async ({ assignmentId }: { assignmentId: string }) => {
+  const current = await currentStudent();
+  if (!current) return null;
+  if (typeof assignmentId !== "string") throw new Error("Invalid assignment id");
+  const row = await assignmentForStudent(assignmentId, current.classId);
+  return {
+    id: row.id,
+    title: row.title,
+    circuitId: row.circuitId,
+    settings: row.settings,
+  };
+});
+
 export const joinClassWithNickname = command(
   "unchecked",
   async ({ joinCode, nickname }: { joinCode: unknown; nickname: unknown }) => {

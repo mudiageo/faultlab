@@ -78,6 +78,7 @@
 				<div class="session-actions">
 					<button class="action" type="button" onclick={refresh} disabled={busy}>Refresh</button>
 					<button class="action danger" type="button" onclick={handleLeave} disabled={busy}>Leave class</button>
+					<a class="action secondary" href="/">Open lab</a>
 				</div>
 			</section>
 
@@ -111,6 +112,7 @@
 											<dd>{formatDueDate(assignment.settings.dueAt)}</dd>
 										</div>
 									</dl>
+									<a class="action primary" href={`/?assignment=${assignment.id}`}>Start assignment</a>
 								</li>
 							{/each}
 						</ul>

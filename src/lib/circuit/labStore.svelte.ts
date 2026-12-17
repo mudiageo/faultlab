@@ -1,10 +1,9 @@
 import { LabAttempt, type DiagnosisChoice, type LabMode } from '#lib/circuit/attempt.svelte.ts';
 import type { PartnerContext } from '#lib/ai/context.ts';
 import type { CircuitPreset, Fault, LogicValue } from '#lib/circuit/types';
-import {
-	c4Presets,
-	c4RcLowPass
-} from '#lib/circuit/presets.ts';
+import { allCircuitPresets, c4Presets, c4RcLowPass } from '#lib/circuit/presets.ts';
+import { observablePresetFaults } from '#lib/faults/candidates.ts';
+import { selectFaultIndex, type AssignmentSettings } from '#lib/circuit/assignment.ts';
 import {
 	getLevel,
 	levels,
@@ -34,8 +33,11 @@ import {
 import {
 	addAttempt,
 	loadProgress as loadStoredProgress,
-	saveProgress
+	markAttemptSynced,
+	saveProgress,
+	unsyncedAttempts
 } from '#lib/db/local.ts';
+import { submitStudentAttempt } from '#lib/student.remote.ts';
 
 function defaultTarget(attempt: LabAttempt): string {
 	return attempt.candidateTargets()[0] ?? '';
@@ -68,6 +70,9 @@ export class LabStore {
 	customPreset = $state<CircuitPreset | null>(null);
 	customFaultIndex = $state(0);
 	customPrompt = $state('Custom circuit: probe the outputs and diagnose the hidden fault.');
+	activeAssignment = $state<{ id: string; title: string; circuitId: string; settings: AssignmentSettings } | null>(null);
+	assignmentSubmitted = $state(false);
+	assignmentSubmitError = $state('');
 	attempt = $state<LabAttempt>(
 		new LabAttempt(levels[0]!.preset, {
 			mode: 'practice',
@@ -119,6 +124,9 @@ export class LabStore {
 	revealedFault = $derived(this.attempt.reveal());
 	canGuess = $derived(!this.attempt.done && this.guessTarget.length > 0);
 	needsTo = $derived(this.guessKind === 'wrongGate');
+	probeLimit = $derived(this.activeAssignment?.settings.probeLimit ?? this.level.probeLimit ?? null);
+	canProbe = $derived(!this.attempt.done && !!this.selectedNode && (this.probeLimit === null || this.attempt.probeCount < this.probeLimit));
+	isAnalogCircuit = $derived(this.attempt.preset.circuit.kind === 'analog');
 
 	constructor() {
 		this.start();
@@ -170,6 +178,7 @@ export class LabStore {
 	selectLevel(id: string): void {
 		const level: Level | undefined = getLevel(id);
 		if (!level || !this.unlockedLevelIds.includes(id)) return;
+		this.activeAssignment = null;
 		this.customPreset = null;
 		this.levelId = id;
 		this.start();
@@ -177,6 +186,7 @@ export class LabStore {
 
 	/** Run a custom or challenge circuit without changing level progress. */
 	startCustom(preset: CircuitPreset, faultIndex: number, prompt?: string): void {
+		this.activeAssignment = null;
 		this.customPreset = preset;
 		this.customFaultIndex = Number.isInteger(faultIndex) && faultIndex >= 0 ? faultIndex : 0;
 		this.customPrompt = prompt?.trim().slice(0, 160) || 'Custom circuit: probe the outputs and diagnose the hidden fault.';
@@ -185,6 +195,33 @@ export class LabStore {
 	}
 
 	leaveCustom(): void {
+		this.customPreset = null;
+		this.activeAssignment = null;
+		this.levelId = tutorialLevelId;
+		this.start();
+	}
+
+	/** Run a teacher assignment in the lab. Hidden fault is chosen deterministically server-compatible. */
+	startAssignment(input: { id: string; title: string; circuitId: string; settings: AssignmentSettings }, attemptNumber = 1): void {
+		const preset = allCircuitPresets.find((entry) => entry.id === input.circuitId);
+		if (!preset) throw new Error('Assignment circuit is not available');
+		const candidates = observablePresetFaults(preset);
+		if (candidates.length === 0) throw new Error('Assignment circuit has no observable faults');
+		this.activeAssignment = input;
+		this.assignmentSubmitted = false;
+		this.assignmentSubmitError = '';
+		this.customPreset = preset;
+		this.customFaultIndex = selectFaultIndex(candidates.length, input.id, attemptNumber);
+		this.customPrompt = `Assignment: ${input.title}. Probe the circuit and diagnose the fault.`;
+		this.mode = input.settings.mode;
+		this.levelId = `assignment:${input.id}`;
+		this.start();
+	}
+
+	leaveAssignment(): void {
+		this.activeAssignment = null;
+		this.assignmentSubmitted = false;
+		this.assignmentSubmitError = '';
 		this.customPreset = null;
 		this.levelId = tutorialLevelId;
 		this.start();
@@ -213,11 +250,19 @@ export class LabStore {
 
 	probe(): void {
 		if (!this.selectedNode || this.attempt.done) return;
+		if (this.probeLimit !== null && this.attempt.probeCount >= this.probeLimit) {
+			this.attempt.message = `Probe limit reached (${this.probeLimit}). Make your diagnosis.`;
+			return;
+		}
 		this.logProbe(this.selectedNode);
 	}
 
 	probeAt(node: string, time: number): void {
 		if (!node || this.attempt.done) return;
+		if (this.probeLimit !== null && this.attempt.probeCount >= this.probeLimit) {
+			this.attempt.message = `Probe limit reached (${this.probeLimit}). Make your diagnosis.`;
+			return;
+		}
 		this.logProbe(node, time);
 	}
 
@@ -320,7 +365,52 @@ export class LabStore {
 		this.attempt.guess(choice);
 		if (this.attempt.done) {
 			void this.persistResult(this.attempt, this.levelId, this.startedAt, !this.customPreset);
+			if (this.activeAssignment) void this.submitAssignmentResult();
 		}
+	}
+
+	async submitAssignmentResult(): Promise<void> {
+		if (!this.activeAssignment || !this.attempt.done || this.assignmentSubmitted) return;
+		this.assignmentSubmitError = '';
+		try {
+			await submitStudentAttempt({
+				assignmentId: this.activeAssignment.id,
+				events: this.attempt.eventLog(),
+			});
+			this.assignmentSubmitted = true;
+			this.attempt.message += ' Result submitted to your teacher.';
+			await this.flushPendingSubmissions();
+		} catch (error) {
+			const localId = await addAttempt({
+				levelId: this.levelId,
+				startedAt: this.startedAt,
+				finishedAt: Date.now(),
+				events: this.attempt.eventLog(),
+				assignmentId: this.activeAssignment.id,
+				score: this.attempt.score().total,
+				synced: false,
+			});
+			this.assignmentSubmitError = error instanceof Error ? error.message : 'Could not submit result.';
+			this.attempt.message += localId
+				? ' Submission saved on this device and will retry when online.'
+				: ' Submission failed and could not be saved on this device.';
+		}
+	}
+
+	async flushPendingSubmissions(): Promise<number> {
+		const pending = await unsyncedAttempts();
+		let sent = 0;
+		for (const item of pending) {
+			if (!item.assignmentId || item.id === undefined) continue;
+			try {
+				await submitStudentAttempt({ assignmentId: item.assignmentId, events: item.events });
+				await markAttemptSynced(item.id);
+				sent += 1;
+			} catch {
+				// Keep unsynced; next online attempt will retry.
+			}
+		}
+		return sent;
 	}
 
 	reset(): void {
@@ -354,7 +444,11 @@ export class LabStore {
 		let storageFailed = false;
 
 		try {
-			await addAttempt({ levelId, startedAt, finishedAt, events, score });
+			if (this.activeAssignment) {
+				// Assignment attempts are submitted to the server when complete.
+			} else {
+				await addAttempt({ levelId, startedAt, finishedAt, events, score });
+			}
 		} catch {
 			storageFailed = true;
 		}

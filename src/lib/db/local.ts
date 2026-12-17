@@ -59,10 +59,10 @@ export function localDb(): FaultLabDB | null {
 }
 
 export async function addAttempt(
-  attempt: Omit<StoredAttempt, "id" | "synced">,
+  attempt: Omit<StoredAttempt, "id" | "synced"> & { synced?: boolean },
 ): Promise<number | null> {
   const db = localDb();
-  return db ? db.attempts.add({ ...attempt, synced: false }) : null;
+  return db ? db.attempts.add({ ...attempt, synced: attempt.synced ?? false }) : null;
 }
 
 export async function saveProgress(progress: StoredProgress): Promise<void> {

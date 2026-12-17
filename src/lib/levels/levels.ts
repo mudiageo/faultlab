@@ -14,6 +14,9 @@ import {
   c3Dff,
   c3Jkff,
   c3SrLatch,
+  c4DividerLoad,
+  c4Inverting,
+  c4RcLowPass,
 } from "../circuit/presets";
 
 export type Level = {
@@ -155,6 +158,33 @@ export const levels: Level[] = [
     prompt: "The count sequence slips. A propagation delay can be the culprit.",
     skills: ["counter", "clock", "delay"],
     probeLimit: 8,
+  },
+  {
+    id: "l15-inverting",
+    title: "15. Inverting op-amp",
+    preset: c4Inverting,
+    faultIndex: 0,
+    prompt: "This inverting amplifier should give about -10x gain. Probe the analog nodes and find the fault.",
+    skills: ["op-amp", "analog", "loading"],
+    probeLimit: 6,
+  },
+  {
+    id: "l16-divider-load",
+    title: "16. Loaded divider",
+    preset: c4DividerLoad,
+    faultIndex: 0,
+    prompt: "A divider should be half voltage, but loading can change it. Diagnose the analog fault.",
+    skills: ["divider", "analog", "loading"],
+    probeLimit: 6,
+  },
+  {
+    id: "l17-rc-low-pass",
+    title: "17. RC low-pass",
+    preset: c4RcLowPass,
+    faultIndex: 0,
+    prompt: "The RC filter response is wrong. Probe the output node and identify the fault.",
+    skills: ["rc-filter", "analog", "float-ground"],
+    probeLimit: 6,
   },
 ];
 

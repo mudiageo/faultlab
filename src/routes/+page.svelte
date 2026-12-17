@@ -10,6 +10,7 @@
 	import { toPreset } from '#lib/circuit/builder.ts';
 	import { observablePresetFaults } from '#lib/faults/candidates.ts';
 	import { skillMap } from '#lib/levels/skillMap.ts';
+	import { studentAssignment } from '#lib/student.remote.ts';
 	import SchematicView from '#lib/views/schematic/SchematicView.svelte';
 	import DiagnosisPanel from '#lib/views/schematic/DiagnosisPanel.svelte';
 	import AgeGate from '#lib/views/ai/AgeGate.svelte';
@@ -70,6 +71,24 @@
 			} else {
 				challengeNotice = 'Challenge link is invalid.';
 			}
+		}
+
+		const assignmentId = page.url.searchParams.get('assignment');
+		if (assignmentId) {
+			void (async () => {
+				try {
+					const assignment = await studentAssignment({ assignmentId });
+					if (assignment) {
+						store.startAssignment(assignment);
+						challengeNotice = `Assignment loaded: ${assignment.title}. Complete it and your result will be submitted.`;
+						void store.flushPendingSubmissions();
+					} else {
+						challengeNotice = 'Join your class to open this assignment.';
+					}
+				} catch (error) {
+					challengeNotice = error instanceof Error ? error.message : 'Could not load assignment.';
+				}
+			})();
 		}
 
 		if (flags.bench3d && supportsWebGL()) {
@@ -141,11 +160,18 @@
 		{#if store.customPreset}
 			<div class="custom-banner" role="status">
 				<div>
-					<p class="custom-banner-title">Custom challenge: {store.level.title}</p>
-					<p class="custom-banner-copy">This circuit is separate from level progress. The hidden fault is not shown.</p>
+					<p class="custom-banner-title">{store.activeAssignment ? `Assignment: ${store.activeAssignment.title}` : `Custom challenge: ${store.level.title}`}</p>
+					<p class="custom-banner-copy">
+						{store.activeAssignment
+							? `Mode: ${store.activeAssignment.settings.mode}. Probe limit: ${store.activeAssignment.settings.probeLimit}. ${store.assignmentSubmitted ? 'Result submitted.' : 'Finish diagnosis to submit your result.'}`
+							: 'This circuit is separate from level progress. The hidden fault is not shown.'}
+					</p>
+					{#if store.assignmentSubmitError}
+						<p class="custom-banner-copy error-copy">{store.assignmentSubmitError}</p>
+					{/if}
 				</div>
-				<button type="button" class="action-button" onclick={() => { store.leaveCustom(); challengeNotice = ''; }}>
-					Back to levels
+				<button type="button" class="action-button" onclick={() => { if (store.activeAssignment) store.leaveAssignment(); else store.leaveCustom(); challengeNotice = ''; }}>
+					{store.activeAssignment ? 'Exit assignment' : 'Back to levels'}
 				</button>
 			</div>
 		{/if}
@@ -167,7 +193,7 @@
 
 		<div class="control-field">
 			<label class="control-label" for="mode-select">Mode</label>
-			<select id="mode-select" class="control" value={store.mode} onchange={handleModeChange}>
+			<select id="mode-select" class="control" value={store.mode} onchange={handleModeChange} disabled={!!store.activeAssignment}>
 				<option value="practice">Practice (shows suspect count)</option>
 				<option value="test">Test (hides suspect count until end)</option>
 			</select>
