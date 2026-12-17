@@ -1,10 +1,15 @@
 <script lang="ts">
 	import { onMount, type Component } from 'svelte';
+	import { page } from '$app/state';
 	import { LabStore } from '#lib/circuit/labStore.svelte';
 	import { levels } from '#lib/levels/levels.ts';
 	import { flags } from '#lib/flags';
 	import { AGE_GATE_KEY, isAgeConfirmed } from '#lib/ai/ageGate.ts';
 	import { supportsWebGL } from '#lib/views/bench3d/capability.ts';
+	import { decodeChallenge, challengeFaultIndex } from '#lib/circuit/challenge.ts';
+	import { toPreset } from '#lib/circuit/builder.ts';
+	import { observablePresetFaults } from '#lib/faults/candidates.ts';
+	import { skillMap } from '#lib/levels/skillMap.ts';
 	import SchematicView from '#lib/views/schematic/SchematicView.svelte';
 	import DiagnosisPanel from '#lib/views/schematic/DiagnosisPanel.svelte';
 	import AgeGate from '#lib/views/ai/AgeGate.svelte';
@@ -22,8 +27,10 @@
 	let view = $state<'3d' | '2d'>('2d');
 	let force2d = $state(false);
 	let fallbackReason = $state('');
+	let challengeNotice = $state('');
 	let BenchView = $state<BenchViewComponent | null>(null);
 	let loadingBench = false;
+	const skillRows = $derived(skillMap(levels, store.progress));
 
 	function fallbackTo2d(reason: string): void {
 		force2d = true;
@@ -49,6 +56,20 @@
 			ageConfirmed = isAgeConfirmed(localStorage.getItem(AGE_GATE_KEY));
 		} catch {
 			ageConfirmed = false;
+		}
+
+		const challengeToken = page.url.searchParams.get('challenge');
+		if (challengeToken) {
+			const decoded = decodeChallenge(challengeToken);
+			if (decoded) {
+				const preset = toPreset(decoded.state);
+				const candidates = observablePresetFaults(preset);
+				const faultIndex = challengeFaultIndex(decoded.seed, candidates.length);
+				store.startCustom(preset, faultIndex, `Challenge: ${decoded.state.label}`);
+				challengeNotice = `Challenge loaded: ${decoded.state.label}. The hidden fault is active, but it is not shown.`;
+			} else {
+				challengeNotice = 'Challenge link is invalid.';
+			}
 		}
 
 		if (flags.bench3d && supportsWebGL()) {
@@ -109,12 +130,31 @@
 				<a class="account-link" href="/teacher/login">Teacher sign-in</a>
 			</nav>
 		{/if}
+		{#if flags.customBuilder}
+			<p class="builder-link-row">
+				<a class="account-link" href="/builder">Build a circuit</a>
+			</p>
+		{/if}
 	</header>
 
 	<section class="controls" aria-label="Lab controls">
+		{#if store.customPreset}
+			<div class="custom-banner" role="status">
+				<div>
+					<p class="custom-banner-title">Custom challenge: {store.level.title}</p>
+					<p class="custom-banner-copy">This circuit is separate from level progress. The hidden fault is not shown.</p>
+				</div>
+				<button type="button" class="action-button" onclick={() => { store.leaveCustom(); challengeNotice = ''; }}>
+					Back to levels
+				</button>
+			</div>
+		{/if}
 		<div class="control-field">
 			<label class="control-label" for="level-select">Level</label>
-			<select id="level-select" class="control" value={store.levelId} onchange={handleLevelChange}>
+			<select id="level-select" class="control" value={store.customPreset ? '' : store.levelId} onchange={handleLevelChange} disabled={!!store.customPreset}>
+				{#if store.customPreset}
+					<option value="" selected>Custom challenge</option>
+				{/if}
 				{#each levels as level (level.id)}
 					{@const unlocked = store.unlockedLevelIds.includes(level.id)}
 					{@const entry = store.progress[level.id]}
@@ -151,6 +191,10 @@
 
 	{#if flags.bench3d && fallbackReason}
 		<p class="fallback-note" role="status">{fallbackReason}</p>
+	{/if}
+
+	{#if challengeNotice}
+		<p class="challenge-note" role="status">{challengeNotice}</p>
 	{/if}
 
 	{#if flags.aiPartner}
@@ -192,6 +236,37 @@
 			>
 				Next step
 			</button>
+		</div>
+	</section>
+
+	<section class="skill-map" aria-labelledby="skill-map-heading">
+		<div class="tutorial-head">
+			<div>
+				<h2 id="skill-map-heading">Skill map</h2>
+				<p class="skill-map-copy">Coverage from shipped levels and your on-device progress.</p>
+			</div>
+		</div>
+		<div class="skill-map-grid">
+			{#each [{ title: 'Fault types', category: 'fault' as const }, { title: 'Circuit types', category: 'circuit' as const }] as group (group.category)}
+				{@const rows = skillRows.filter((row) => row.category === group.category)}
+				<div class="skill-card">
+					<h3>{group.title}</h3>
+					{#if rows.length === 0}
+						<p class="muted-skill">No skills in this group yet.</p>
+					{:else}
+						<ul class="skill-list">
+							{#each rows as row (row.skill)}
+								<li class="skill-row">
+									<span class="skill-name">{row.skill}</span>
+									<span class="skill-meta">{row.completed}/{row.levels} done</span>
+									<span class="skill-meta">{row.attempts} tries</span>
+									<span class="skill-meta">best {row.bestScore}</span>
+								</li>
+							{/each}
+						</ul>
+					{/if}
+				</div>
+			{/each}
 		</div>
 	</section>
 
@@ -326,6 +401,39 @@
 		color: #5a4a12;
 		line-height: 1.45;
 	}
+	.challenge-note {
+		margin: 0.85rem 0 0;
+		padding: 0.75rem 0.9rem;
+		border-radius: 0.65rem;
+		border: 1px solid #b9d8cf;
+		background: #edf7f4;
+		color: #18463f;
+		line-height: 1.45;
+	}
+	.custom-banner {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: 0.75rem;
+		align-items: center;
+		padding: 0.85rem 0.9rem;
+		border-radius: 0.75rem;
+		border: 1px solid #b9d8cf;
+		background: #edf7f4;
+		grid-column: 1 / -1;
+	}
+	.custom-banner-title {
+		margin: 0;
+		font-weight: 700;
+		color: #173330;
+	}
+	.custom-banner-copy {
+		margin: 0.2rem 0 0;
+		color: #35514c;
+		font-size: 0.9rem;
+		line-height: 1.45;
+	}
+	.builder-link-row { margin: 0.35rem 0 0; }
 	.level-info {
 		margin-top: 0.9rem;
 		display: grid;
@@ -394,6 +502,69 @@
 		gap: 0.65rem;
 		margin-top: 0.85rem;
 	}
+	.skill-map {
+		margin-top: 1rem;
+		padding: 1rem;
+		background: #fbfdfc;
+		border: 1px solid #c9d8d2;
+		border-radius: 0.9rem;
+	}
+	.skill-map-copy {
+		margin: 0.2rem 0 0;
+		color: #4a655f;
+		font-size: 0.9rem;
+		line-height: 1.45;
+	}
+	.skill-map-grid {
+		display: grid;
+		grid-template-columns: 1fr;
+		gap: 0.85rem;
+		margin-top: 0.75rem;
+	}
+	.skill-card {
+		padding: 0.85rem;
+		border: 1px solid #d8e5e0;
+		border-radius: 0.75rem;
+		background: #fff;
+	}
+	.skill-card h3 {
+		margin: 0 0 0.65rem;
+		font-size: 0.98rem;
+		color: #1f3f3a;
+	}
+	.skill-list {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		gap: 0.5rem;
+	}
+	.skill-row {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 0.2rem 0.75rem;
+		padding: 0.6rem 0;
+		border-top: 1px solid #e6eeeb;
+		align-items: baseline;
+	}
+	.skill-row:first-child {
+		border-top: 0;
+		padding-top: 0;
+	}
+	.skill-name {
+		font-weight: 700;
+		color: #173330;
+		overflow-wrap: anywhere;
+	}
+	.skill-meta {
+		color: #4a655f;
+		font-size: 0.86rem;
+	}
+	.muted-skill {
+		margin: 0;
+		color: #4a655f;
+		line-height: 1.5;
+	}
 	.workspace {
 		display: grid;
 		grid-template-columns: 1fr;
@@ -423,6 +594,9 @@
 		}
 		.workspace {
 			grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+		}
+		.skill-map-grid {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
 	}
 	@media (min-width: 900px) and (max-width: 1120px) {

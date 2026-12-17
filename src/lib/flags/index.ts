@@ -10,7 +10,7 @@ export const flags = {
   // In progress / gated until ready
   aiPartner: true,
   teacherMode: true,
-  customBuilder: false,
+  customBuilder: true,
   liveChallenge: false,
 } as const;
 

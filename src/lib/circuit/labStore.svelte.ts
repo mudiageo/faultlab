@@ -65,6 +65,9 @@ export class LabStore {
 	startedAt = $state(Date.now());
 	tutorialStep = $state(0);
 	mode = $state<LabMode>('practice');
+	customPreset = $state<CircuitPreset | null>(null);
+	customFaultIndex = $state(0);
+	customPrompt = $state('Custom circuit: probe the outputs and diagnose the hidden fault.');
 	attempt = $state<LabAttempt>(
 		new LabAttempt(levels[0]!.preset, {
 			mode: 'practice',
@@ -84,7 +87,18 @@ export class LabStore {
 	scopeDuration = $state(0.01);
 	private scopeAttempt = $state(newScopeAttempt(c4RcLowPass.id));
 
-	level = $derived(getLevel(this.levelId) ?? levels[0]!);
+	level = $derived(
+		this.customPreset
+			? ({
+					id: `custom:${this.customPreset.id}`,
+					title: this.customPreset.label,
+					preset: this.customPreset,
+					faultIndex: this.customFaultIndex,
+					prompt: this.customPrompt,
+					skills: ['custom'],
+				} satisfies Level)
+			: (getLevel(this.levelId) ?? levels[0]!)
+	);
 	unlockedLevelIds = $derived.by(() =>
 		levels
 			.filter((level) => isLevelUnlocked(levels, this.progress, level.id))
@@ -156,7 +170,23 @@ export class LabStore {
 	selectLevel(id: string): void {
 		const level: Level | undefined = getLevel(id);
 		if (!level || !this.unlockedLevelIds.includes(id)) return;
+		this.customPreset = null;
 		this.levelId = id;
+		this.start();
+	}
+
+	/** Run a custom or challenge circuit without changing level progress. */
+	startCustom(preset: CircuitPreset, faultIndex: number, prompt?: string): void {
+		this.customPreset = preset;
+		this.customFaultIndex = Number.isInteger(faultIndex) && faultIndex >= 0 ? faultIndex : 0;
+		this.customPrompt = prompt?.trim().slice(0, 160) || 'Custom circuit: probe the outputs and diagnose the hidden fault.';
+		this.levelId = `custom:${preset.id}`;
+		this.start();
+	}
+
+	leaveCustom(): void {
+		this.customPreset = null;
+		this.levelId = tutorialLevelId;
 		this.start();
 	}
 
@@ -289,7 +319,7 @@ export class LabStore {
 		}
 		this.attempt.guess(choice);
 		if (this.attempt.done) {
-			void this.persistResult(this.attempt, this.levelId, this.startedAt);
+			void this.persistResult(this.attempt, this.levelId, this.startedAt, !this.customPreset);
 		}
 	}
 
@@ -315,7 +345,8 @@ export class LabStore {
 	private async persistResult(
 		attempt: LabAttempt,
 		levelId: string,
-		startedAt: number
+		startedAt: number,
+		recordProgress = true
 	): Promise<void> {
 		const score = attempt.score().total;
 		const finishedAt = Date.now();
@@ -326,6 +357,13 @@ export class LabStore {
 			await addAttempt({ levelId, startedAt, finishedAt, events, score });
 		} catch {
 			storageFailed = true;
+		}
+
+		if (!recordProgress) {
+			if (storageFailed) {
+				attempt.message += ' Progress could not be saved on this device.';
+			}
+			return;
 		}
 
 		this.progress = recordResult(this.progress, levelId, score, finishedAt);
