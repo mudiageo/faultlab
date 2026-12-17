@@ -1,4 +1,5 @@
 import { sanitizeContext, type PartnerContext } from "./context";
+import { buildFeedbackPrompt, type FeedbackInput } from "./feedback";
 import type { PartnerReply } from "./ruleBased";
 
 export class AiUnavailableError extends Error {
@@ -87,6 +88,35 @@ export function createGeminiProvider(options: GeminiOptions) {
       });
       if (!response.ok) throw new AiUnavailableError(`AI request failed (${response.status ?? "unknown"})`);
       return parseReply(extractText(await response.json()));
+    },
+  };
+}
+
+/** Optional AI draft for teacher feedback. Falls back at the call site. */
+export function createGeminiFeedbackProvider(options: GeminiOptions) {
+  return {
+    async draft(input: FeedbackInput): Promise<string> {
+      if (!options.apiKey) throw new AiUnavailableError("AI_API_KEY is not configured");
+      const model = options.model || "gemini-2.5-flash";
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(options.apiKey)}`;
+      const fetchImpl = options.fetchImpl ?? fetch;
+      const response = await fetchImpl(url, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: buildFeedbackPrompt(input) }] }],
+          generationConfig: {
+            temperature: 0.4,
+            maxOutputTokens: 260,
+            responseMimeType: "text/plain",
+          },
+        }),
+        signal: AbortSignal.timeout(options.timeoutMs ?? 4000),
+      });
+      if (!response.ok) throw new AiUnavailableError(`AI request failed (${response.status ?? "unknown"})`);
+      const text = extractText(await response.json()).trim().slice(0, 1500);
+      if (!text) throw new AiUnavailableError("AI returned an empty feedback draft");
+      return text;
     },
   };
 }

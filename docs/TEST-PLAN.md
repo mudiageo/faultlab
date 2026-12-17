@@ -34,3 +34,16 @@ Solo attempt; switch 2D/3D mid-attempt; offline reload; teacher creates assignme
 
 Low-end Android phone, desktop Chrome and Firefox, keyboard only, AI key removed, WebGL disabled.
 Try 3 adults (18+) and note where they get stuck.
+
+
+## Status (T18 freeze, 2026-12-17)
+
+Automated (Vitest, `pnpm run test:unit`): all 25 files / 138 tests pass.
+- Digital exhaustive truth tables + ripple adder 512 cases: passed (`sim/simulator.test.ts`).
+- Sequential SR/D/JK/counter timing + race faults: passed (`sim/sequential.test.ts`).
+- Analog gain/follower/RC cutoff/loading within 2%: passed (`sim/analog/simulator.test.ts`).
+- Fault validity, indistinguishability, suspects never increase/true fault kept, scoring: passed (`faults/*.test.ts`, `scoring/*.test.ts`).
+- Builder validation/wiring/save-load round-trip and challenge links without hidden fault: passed (`circuit/builder.test.ts`, `circuit/challenge.test.ts`).
+- Teacher/student input validation, auth hashing, schema cascade, dashboard/CSV, attempt log/score recomputation: passed.
+
+Not run locally (constraint): Playwright e2e/browser smoke (browser install skipped), and manual low-end Android/desktop Chrome/Firefox/keyboard-only/AI-key-removed/WebGL-disabled checks + 3 adult usability sessions. These remain for the human run before submission.

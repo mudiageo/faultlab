@@ -24,7 +24,7 @@
 	onMount(() => {
 		const timer = setInterval(() => {
 			void refresh();
-		}, 5000);
+		}, 3000);
 		return () => clearInterval(timer);
 	});
 </script>
@@ -46,7 +46,7 @@
 		</div>
 	</header>
 
-	<p class="live-note" aria-live="polite">Updates every 5 seconds. Last update: {lastUpdated}</p>
+	<p class="live-note" aria-live="polite">Updates every 3 seconds. Last update: {lastUpdated}</p>
 
 	<section class="stats" aria-label="Live class totals">
 		<div class="stat"><p class="label">Attempts</p><p class="value">{data.stats.attempts}</p></div>

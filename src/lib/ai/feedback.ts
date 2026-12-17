@@ -9,8 +9,19 @@ export type FeedbackInput = {
   wrongGuesses: string[];
 };
 
+/** Prompt sent to the optional AI provider; never includes hidden fault data. */
+export function buildFeedbackPrompt(input: FeedbackInput): string {
+  return [
+    "You help a teacher draft short, constructive feedback for a digital logic lab attempt.",
+    "Use only the supplied attempt facts. Do not invent observations, faults or answers.",
+    "Do not mention hidden faults or a correct answer that is not in the supplied facts.",
+    "Return plain text only, 2-4 sentences, no greeting or sign-off.",
+    JSON.stringify(input),
+  ].join("\n");
+}
+
 /**
- * Draft feedback for a teacher to review. Never includes hidden fault details.
+ * Local fallback draft for a teacher to review. Never includes hidden fault details.
  * Uses only attempt outcomes the teacher can already see.
  */
 export function draftFeedback(input: FeedbackInput): string {

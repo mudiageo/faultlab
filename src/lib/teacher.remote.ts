@@ -1,4 +1,5 @@
 import { command, query, requested } from "$app/server";
+import { AI_API_KEY, AI_MODEL } from "$app/env/private";
 import { requireTeacher } from "#lib/server/auth.ts";
 import {
   attemptForTeacher,
@@ -13,7 +14,8 @@ import {
   markFeedbackSent,
   saveFeedbackDraft,
 } from "#lib/server/schoolData.ts";
-import { draftFeedback, sanitizeFeedbackText } from "#lib/ai/feedback.ts";
+import { draftFeedback, sanitizeFeedbackText, type FeedbackInput } from "#lib/ai/feedback.ts";
+import { createGeminiFeedbackProvider } from "#lib/ai/gemini.ts";
 import { attemptCorrect, attemptProbeCount, wrongGuesses } from "#lib/scoring/attemptLog.ts";
 import { wrongDiagnosisLabel } from "#lib/scoring/dashboard.ts";
 import { normalizeAssignmentInput, normalizeClassName } from "#lib/server/input.ts";
@@ -95,13 +97,23 @@ export const draftAttemptFeedback = command(
     const teacher = await requireTeacher();
     if (typeof attemptId !== "string") throw new Error("Invalid attempt id");
     const attempt = await attemptForTeacher(teacher.id, attemptId);
-    const draft = draftFeedback({
+    const input: FeedbackInput = {
       nickname: attempt.nickname,
       score: attempt.score,
       correct: attemptCorrect(attempt.events),
       probeCount: attemptProbeCount(attempt.events),
       wrongGuesses: wrongGuesses(attempt.events).map(wrongDiagnosisLabel),
-    });
+    };
+    let draft = draftFeedback(input);
+    if (AI_API_KEY) {
+      try {
+        draft = await createGeminiFeedbackProvider({ apiKey: AI_API_KEY, model: AI_MODEL }).draft(
+          input,
+        );
+      } catch {
+        // AI is optional; keep the local draft if the provider fails.
+      }
+    }
     const saved = await saveFeedbackDraft(teacher.id, attemptId, draft);
     await requested(attemptFeedback, 10).refreshAll();
     return saved;
