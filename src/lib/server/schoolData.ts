@@ -5,6 +5,7 @@ import {
   assignment,
   attempt,
   classroom,
+  feedback,
   student,
 } from "#lib/server/db/school.schema.ts";
 import {
@@ -248,5 +249,44 @@ export async function attemptForTeacher(teacherId: string, attemptId: string) {
     .where(and(eq(attempt.id, attemptId), eq(classroom.teacherId, teacherId)))
     .limit(1);
   if (rows.length === 0) error(404, "Attempt not found");
+  return rows[0]!;
+}
+
+export async function feedbackForAttempt(teacherId: string, attemptId: string) {
+  await attemptForTeacher(teacherId, attemptId);
+  const rows = await database()
+    .select({
+      id: feedback.id,
+      draft: feedback.draft,
+      final: feedback.final,
+      sentAt: feedback.sentAt,
+      updatedAt: feedback.updatedAt,
+    })
+    .from(feedback)
+    .where(eq(feedback.attemptId, attemptId))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+export async function saveFeedbackDraft(teacherId: string, attemptId: string, draft: string) {
+  await attemptForTeacher(teacherId, attemptId);
+  const existing = await database().select({ id: feedback.id }).from(feedback).where(eq(feedback.attemptId, attemptId)).limit(1);
+  if (existing[0]) {
+    const rows = await database().update(feedback).set({ draft, updatedAt: new Date() }).where(eq(feedback.id, existing[0].id)).returning({ id: feedback.id, draft: feedback.draft, final: feedback.final, sentAt: feedback.sentAt });
+    return rows[0]!;
+  }
+  const rows = await database().insert(feedback).values({ attemptId, draft }).returning({ id: feedback.id, draft: feedback.draft, final: feedback.final, sentAt: feedback.sentAt });
+  return rows[0]!;
+}
+
+export async function markFeedbackSent(teacherId: string, attemptId: string, finalText: string) {
+  await attemptForTeacher(teacherId, attemptId);
+  const existing = await database().select({ id: feedback.id }).from(feedback).where(eq(feedback.attemptId, attemptId)).limit(1);
+  const now = new Date();
+  if (existing[0]) {
+    const rows = await database().update(feedback).set({ draft: finalText, final: finalText, sentAt: now, updatedAt: now }).where(eq(feedback.id, existing[0].id)).returning({ id: feedback.id, draft: feedback.draft, final: feedback.final, sentAt: feedback.sentAt });
+    return rows[0]!;
+  }
+  const rows = await database().insert(feedback).values({ attemptId, draft: finalText, final: finalText, sentAt: now }).returning({ id: feedback.id, draft: feedback.draft, final: feedback.final, sentAt: feedback.sentAt });
   return rows[0]!;
 }

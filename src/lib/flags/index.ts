@@ -11,7 +11,7 @@ export const flags = {
   aiPartner: true,
   teacherMode: true,
   customBuilder: true,
-  liveChallenge: false,
+  liveChallenge: true,
 } as const;
 
 export type FlagName = keyof typeof flags;

@@ -6,7 +6,7 @@ import {
   wrongGuesses,
 } from "#lib/scoring/attemptLog.ts";
 import { requireTeacher } from "#lib/server/auth.ts";
-import { attemptForTeacher } from "#lib/server/schoolData.ts";
+import { attemptForTeacher, feedbackForAttempt } from "#lib/server/schoolData.ts";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async (event) => {
@@ -16,6 +16,7 @@ export const load: PageServerLoad = async (event) => {
 
   const teacher = await requireTeacher(event);
   const attempt = await attemptForTeacher(teacher.id, event.params.id);
+  const feedback = await feedbackForAttempt(teacher.id, event.params.id);
   return {
     attempt: {
       id: attempt.id,
@@ -26,5 +27,6 @@ export const load: PageServerLoad = async (event) => {
     steps: replaySteps(attempt.events),
     wrongGuesses: wrongGuesses(attempt.events),
     correct: attemptCorrect(attempt.events),
+    feedback,
   };
 };

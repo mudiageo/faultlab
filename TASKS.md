@@ -18,7 +18,7 @@
 | [x]  | T14 | Server data, teacher sign-in, classes, assignments         | T07   | 14 Dec    |
 | [x]  | T15 | Dashboard, replay, export                                  | T14   | 15 Dec    |
 | [x]  | T16 | Custom builder, challenge links, skill map                 | T09   | 15 Dec    |
-| [ ]  | T17 | Live challenge, feedback drafts                            | T15   | 15 Dec    |
+| [x]  | T17 | Live challenge, feedback drafts                            | T15   | 15 Dec    |
 | [ ]  | T18 | Freeze: hide unfinished, fix bugs, run TEST-PLAN           | all   | 15-16 Dec |
 | [ ]  | T19 | README, screenshots, disclosure                            | T18   | 16 Dec    |
 | [ ]  | T20 | HUMAN: record video, submit                                | T19   | 17 Dec    |
@@ -43,3 +43,5 @@
 - 2026-12-16: T14 complete: Drizzle school schema with cascading deletes, allowlisted teacher sign-in, join-code classes, nickname-only student tokens, assignment builder and teacher/student remote functions, plus a validated attempt event log with server-side score recomputation. Next: T15 dashboard, replay and export. Known: correctness still comes from the local simulator's event log (no server replay against a stored fault yet); assignment-to-lab execution lands with T15/T17. Playwright browser smoke still skipped locally; alias/adapter warnings remain.
 - 2026-12-16: T15 complete: teacher dashboard with scores, common wrong diagnoses and students needing attention; keyboard-accessible step-by-step attempt replay from the stored event log; CSV download and a print-friendly report, all behind re-checked teacher ownership. Next: T16 custom builder, challenge links and skill map. Known: CSV/report cover attempt data only; no live browser run (Playwright still skipped locally); alias/adapter warnings remain.
 - 2026-12-17: T16 complete: custom digital circuit builder with validation (rejects two outputs on one net), local save/load (Dexie v2), challenge links that encode circuit+seed only (no hidden fault), and a skill-map view from levels/progress. Next: T17 live challenge and feedback drafts. Known: builder is form/list based (no drag canvas); challenge runs in the main lab without affecting level progress; Playwright browser smoke still skipped locally; alias/adapter warnings remain.
+
+- 2026-12-17: T17 complete: anonymised teacher projector view for an assignment (live-updating every 5s via polling/invalidateAll, no nicknames) behind `liveChallenge`, plus AI-drafted teacher feedback from visible attempt facts with explicit save/send (never automatic). Next: T18 freeze, bug fixes, run TEST-PLAN. Known: live challenge is aggregate projector polling (no separate DB session/start state) to avoid post-T14 schema change; Playwright/browser smoke still skipped locally; alias/adapter warnings remain.

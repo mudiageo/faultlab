@@ -2,12 +2,12 @@ import { describe, expect, it } from "vite-plus/test";
 import { flags } from "./index";
 
 describe("feature flags", () => {
-  it("keeps shipped features on and live challenge off", () => {
+  it("keeps shipped features on", () => {
     expect(flags.bench3d).toBe(true);
     expect(flags.aiPartner).toBe(true);
     expect(flags.teacherMode).toBe(true);
     expect(flags.customBuilder).toBe(true);
-    expect(flags.liveChallenge).toBe(false);
+    expect(flags.liveChallenge).toBe(true);
   });
 
   it("keeps core shipped flags on", () => {

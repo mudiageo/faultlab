@@ -1,8 +1,75 @@
 <script lang="ts">
 	import type { PageProps } from './$types';
 	import { wrongDiagnosisLabel } from '#lib/scoring/dashboard.ts';
+	import { draftAttemptFeedback, saveAttemptFeedback, sendAttemptFeedback } from '#lib/teacher.remote.ts';
 
 	let { data }: PageProps = $props();
+
+	let feedbackStatus = $state('');
+	let feedbackBusy = $state(false);
+	let feedbackDraft = $state<{ id: string; text: string } | null>(null);
+	let feedbackSentAtLocal = $state<{ id: string; value: string | null } | null>(null);
+
+	const feedbackText = $derived(
+		feedbackDraft?.id === data.attempt.id ? feedbackDraft.text : (data.feedback?.draft ?? '')
+	);
+	const feedbackSentAt = $derived(
+		feedbackSentAtLocal?.id === data.attempt.id
+			? feedbackSentAtLocal.value
+			: (data.feedback?.sentAt ? new Date(data.feedback.sentAt).toLocaleString() : null)
+	);
+
+	function setFeedbackText(value: string): void {
+		feedbackDraft = { id: data.attempt.id, text: value };
+	}
+
+	// Remote commands refresh the query; local draft text is managed by user edits.
+
+	async function handleDraft(): Promise<void> {
+		feedbackBusy = true;
+		feedbackStatus = '';
+		try {
+			const saved = await draftAttemptFeedback({ attemptId: data.attempt.id });
+			feedbackDraft = { id: data.attempt.id, text: saved.draft };
+			feedbackSentAtLocal = { id: data.attempt.id, value: saved.sentAt ? new Date(saved.sentAt).toLocaleString() : null };
+			feedbackStatus = 'Draft generated. Review and edit before sending.';
+		} catch (error) {
+			feedbackStatus = error instanceof Error ? error.message : 'Could not generate draft.';
+		} finally {
+			feedbackBusy = false;
+		}
+	}
+
+	async function handleSave(): Promise<void> {
+		feedbackBusy = true;
+		feedbackStatus = '';
+		try {
+			const saved = await saveAttemptFeedback({ attemptId: data.attempt.id, text: feedbackText });
+			feedbackDraft = { id: data.attempt.id, text: saved.draft };
+			feedbackStatus = 'Draft saved.';
+		} catch (error) {
+			feedbackStatus = error instanceof Error ? error.message : 'Could not save draft.';
+		} finally {
+			feedbackBusy = false;
+		}
+	}
+
+	async function handleSend(): Promise<void> {
+		const confirmed = window.confirm('Mark this feedback as sent to the student record? It will be saved exactly as shown.');
+		if (!confirmed) return;
+		feedbackBusy = true;
+		feedbackStatus = '';
+		try {
+			const saved = await sendAttemptFeedback({ attemptId: data.attempt.id, text: feedbackText });
+			feedbackDraft = { id: data.attempt.id, text: saved.final ?? saved.draft };
+			feedbackSentAtLocal = { id: data.attempt.id, value: saved.sentAt ? new Date(saved.sentAt).toLocaleString() : null };
+			feedbackStatus = 'Feedback marked as sent.';
+		} catch (error) {
+			feedbackStatus = error instanceof Error ? error.message : 'Could not send feedback.';
+		} finally {
+			feedbackBusy = false;
+		}
+	}
 
 	let currentIndex = $state(0);
 	const steps = $derived(data.steps);
@@ -109,6 +176,28 @@
 				</ul>
 			{/if}
 		</div>
+	</section>
+
+	<section class="panel" aria-labelledby="feedback-heading">
+		<div class="replay-head">
+			<div>
+				<h2 id="feedback-heading">Feedback draft</h2>
+				<p class="panel-copy">Generate a draft from visible attempt facts, edit it, then explicitly mark it as sent. Nothing is sent automatically.</p>
+			</div>
+			{#if feedbackSentAt}
+				<p class="sent-note" aria-live="polite">Sent: {feedbackSentAt}</p>
+			{/if}
+		</div>
+
+		<label class="feedback-label" for="feedback-text">Feedback message</label>
+		<textarea id="feedback-text" class="feedback-input" value={feedbackText} oninput={(e) => setFeedbackText((e.currentTarget as HTMLTextAreaElement).value)} rows="7" placeholder="Generate a draft or write feedback for this student..."></textarea>
+
+		<div class="feedback-actions">
+			<button class="control" type="button" onclick={handleDraft} disabled={feedbackBusy}>Generate draft</button>
+			<button class="control" type="button" onclick={handleSave} disabled={feedbackBusy || feedbackText.trim().length === 0}>Save draft</button>
+			<button class="control primary" type="button" onclick={handleSend} disabled={feedbackBusy || feedbackText.trim().length === 0}>Mark as sent</button>
+		</div>
+		<p class="feedback-status" aria-live="polite">{feedbackStatus}</p>
 	</section>
 
 	<section class="panel" aria-labelledby="replay-heading">
@@ -622,4 +711,11 @@
 			text-align: left;
 		}
 	}
+
+	.feedback-label { display:block; margin-top:0.85rem; font-size:0.85rem; font-weight:700; color:#35514c; }
+	.feedback-input { width:100%; margin-top:0.4rem; padding:0.8rem 0.9rem; border:1px solid #b9cdc6; border-radius:0.75rem; background:#fff; color:#16312d; font:inherit; resize:vertical; min-height:8rem; }
+	.feedback-actions { display:flex; flex-wrap:wrap; gap:0.6rem; margin-top:0.85rem; }
+	.feedback-status, .sent-note { margin:0.7rem 0 0; color:#4f6763; font-size:0.9rem; min-height:1.2em; }
+	.control.primary { background:#1f6a5a; border-color:#1f6a5a; color:#fff; }
+	.feedback-input:focus-visible { outline:2px solid #1f6a5a; outline-offset:2px; }
 </style>

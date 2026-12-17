@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { PageProps } from './$types';
 	import { wrongDiagnosisLabel } from '#lib/scoring/dashboard.ts';
+	import { flags } from '#lib/flags';
 
 	let { data }: PageProps = $props();
 
@@ -51,6 +52,9 @@
 		<div class="hero-actions">
 			<a class="secondary-link" href={`/teacher/classes/${data.assignment.classId}`}>Back to class</a>
 			<a class="secondary-link" href={`/teacher/assignments/${data.assignment.id}/report`}>Printable report</a>
+			{#if flags.liveChallenge}
+				<a class="secondary-link" href={`/teacher/assignments/${data.assignment.id}/projector`}>Live projector view</a>
+			{/if}
 			<a class="action-link" href={`/teacher/assignments/${data.assignment.id}/export`} download>Download CSV</a>
 		</div>
 	</header>

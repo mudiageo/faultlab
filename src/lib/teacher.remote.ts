@@ -1,14 +1,21 @@
 import { command, query, requested } from "$app/server";
 import { requireTeacher } from "#lib/server/auth.ts";
 import {
+  attemptForTeacher,
   createAssignment,
   createClass,
   deleteAssignment,
   deleteClass,
+  feedbackForAttempt,
   listAssignments,
   listClasses,
   listStudents,
+  markFeedbackSent,
+  saveFeedbackDraft,
 } from "#lib/server/schoolData.ts";
+import { draftFeedback, sanitizeFeedbackText } from "#lib/ai/feedback.ts";
+import { attemptCorrect, attemptProbeCount, wrongGuesses } from "#lib/scoring/attemptLog.ts";
+import { wrongDiagnosisLabel } from "#lib/scoring/dashboard.ts";
 import { normalizeAssignmentInput, normalizeClassName } from "#lib/server/input.ts";
 
 export const teacherClasses = query(async () => {
@@ -73,5 +80,56 @@ export const removeAssignmentForTeacher = command(
     await deleteAssignment(teacher.id, assignmentId);
     await requested(classAssignments, 20).refreshAll();
     return { deleted: true };
+  },
+);
+
+export const attemptFeedback = query("unchecked", async ({ attemptId }: { attemptId: string }) => {
+  const teacher = await requireTeacher();
+  if (typeof attemptId !== "string") throw new Error("Invalid attempt id");
+  return feedbackForAttempt(teacher.id, attemptId);
+});
+
+export const draftAttemptFeedback = command(
+  "unchecked",
+  async ({ attemptId }: { attemptId: unknown }) => {
+    const teacher = await requireTeacher();
+    if (typeof attemptId !== "string") throw new Error("Invalid attempt id");
+    const attempt = await attemptForTeacher(teacher.id, attemptId);
+    const draft = draftFeedback({
+      nickname: attempt.nickname,
+      score: attempt.score,
+      correct: attemptCorrect(attempt.events),
+      probeCount: attemptProbeCount(attempt.events),
+      wrongGuesses: wrongGuesses(attempt.events).map(wrongDiagnosisLabel),
+    });
+    const saved = await saveFeedbackDraft(teacher.id, attemptId, draft);
+    await requested(attemptFeedback, 10).refreshAll();
+    return saved;
+  },
+);
+
+export const saveAttemptFeedback = command(
+  "unchecked",
+  async ({ attemptId, text }: { attemptId: unknown; text: unknown }) => {
+    const teacher = await requireTeacher();
+    if (typeof attemptId !== "string") throw new Error("Invalid attempt id");
+    const draft = sanitizeFeedbackText(text);
+    if (!draft) throw new Error("Feedback cannot be empty");
+    const saved = await saveFeedbackDraft(teacher.id, attemptId, draft);
+    await requested(attemptFeedback, 10).refreshAll();
+    return saved;
+  },
+);
+
+export const sendAttemptFeedback = command(
+  "unchecked",
+  async ({ attemptId, text }: { attemptId: unknown; text: unknown }) => {
+    const teacher = await requireTeacher();
+    if (typeof attemptId !== "string") throw new Error("Invalid attempt id");
+    const finalText = sanitizeFeedbackText(text);
+    if (!finalText) throw new Error("Feedback cannot be empty");
+    const saved = await markFeedbackSent(teacher.id, attemptId, finalText);
+    await requested(attemptFeedback, 10).refreshAll();
+    return saved;
   },
 );
