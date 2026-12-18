@@ -202,16 +202,22 @@ export class LabStore {
 	}
 
 	/** Run a teacher assignment in the lab. Hidden fault is chosen deterministically server-compatible. */
-	startAssignment(input: { id: string; title: string; circuitId: string; settings: AssignmentSettings }, attemptNumber = 1): void {
+	startAssignment(input: { id: string; title: string; circuitId: string; settings: AssignmentSettings; faults?: Array<{ kind: Fault['kind']; target?: string }> }, attemptNumber = 1): void {
 		const preset = allCircuitPresets.find((entry) => entry.id === input.circuitId);
 		if (!preset) throw new Error('Assignment circuit is not available');
 		const candidates = observablePresetFaults(preset);
-		if (candidates.length === 0) throw new Error('Assignment circuit has no observable faults');
-		this.activeAssignment = input;
+		const allowed = input.faults && input.faults.length > 0
+			? candidates.filter((fault) => input.faults!.some((f) => f.kind === fault.kind && (f.target === undefined || f.target === fault.target)))
+			: candidates;
+		const usable = allowed.length > 0 ? allowed : candidates;
+		if (usable.length === 0) throw new Error('Assignment circuit has no observable faults');
+		const chosen = usable[selectFaultIndex(usable.length, input.id, attemptNumber)]!;
+		const faultIndex = Math.max(0, candidates.findIndex((fault) => fault.kind === chosen.kind && fault.target === chosen.target && (fault.params?.to ?? '') === (chosen.params?.to ?? '')));
+		this.activeAssignment = { id: input.id, title: input.title, circuitId: input.circuitId, settings: input.settings };
 		this.assignmentSubmitted = false;
 		this.assignmentSubmitError = '';
 		this.customPreset = preset;
-		this.customFaultIndex = selectFaultIndex(candidates.length, input.id, attemptNumber);
+		this.customFaultIndex = faultIndex;
 		this.customPrompt = `Assignment: ${input.title}. Probe the circuit and diagnose the fault.`;
 		this.mode = input.settings.mode;
 		this.levelId = `assignment:${input.id}`;

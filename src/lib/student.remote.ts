@@ -50,6 +50,7 @@ export const studentAssignment = query("unchecked", async ({ assignmentId }: { a
     title: row.title,
     circuitId: row.circuitId,
     settings: row.settings,
+    faults: row.faults,
   };
 });
 

@@ -157,6 +157,7 @@ export async function assignmentForStudent(assignmentId: string, classId: string
       title: assignment.title,
       circuitId: assignment.circuitId,
       settings: assignment.settings,
+      faults: assignment.faults,
     })
     .from(assignment)
     .where(and(eq(assignment.id, assignmentId), eq(assignment.classId, classId)))
