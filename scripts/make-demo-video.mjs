@@ -30,11 +30,11 @@ const filters = [];
 images.forEach((img, i) => {
   inputs.push('-loop', '1', '-t', String(durationPer), '-i', img);
   const z = i % 2 === 0 ? "min(zoom+0.0008,1.08)" : "if(eq(on,1),1.08,max(zoom-0.0008,1.0))";
-  filters.push(`[${i}:v]scale=${size}:force_original_aspect_ratio=decrease,pad=${size}:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p,zoompan=z='${z}':d=${framesPer}:s=${size}:fps=${fps},trim=duration=${durationPer},setpts=PTS-STARTPTS[v${i}]`);
+  filters.push(`[${i}:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p,zoompan=z='${z}':d=${framesPer}:s=1280x720:fps=30,trim=duration=${durationPer},setpts=PTS-STARTPTS[v${i}]`);
 });
 
 // title card
-inputs.push('-f', 'lavfi', '-t', '3', '-i', `color=c=#0f2a2a:s=${size}:r=${fps}`);
+inputs.push('-f', 'lavfi', '-t', '3', '-i', `color=c=#0f2a2a:s=1280x720:r=30`);
 const titleIdx = images.length;
 filters.push(`[${titleIdx}:v]drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='FaultLab':fontcolor=white:fontsize=72:x=(w-text_w)/2:y=(h-text_h)/2-30,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf:text='Digital/Analog Fault-Finding Lab':fontcolor=#b7d7d0:fontsize=32:x=(w-text_w)/2:y=(h-text_h)/2+40,format=yuv420p[title]`);
 
