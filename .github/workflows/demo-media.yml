@@ -4,8 +4,8 @@ on:
   workflow_dispatch:
     inputs:
       demo_url:
-        description: 'Deployed demo base URL (e.g. https://faultlab.example.com)'
-        required: true
+        description: 'Deployed demo base URL (leave empty to use local preview build)'
+        required: false
         type: string
 
 jobs:
@@ -32,15 +32,42 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
 
       - name: Install ffmpeg
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
+
+      - name: Build app
+        run: pnpm run build
+
+      - name: Start local preview (when no demo_url)
+        if: ${{ inputs.demo_url == '' }}
+        run: |
+          pnpm run preview --host 127.0.0.1 --port 4173 &
+          echo $! > /tmp/preview.pid
+          for i in {1..30}; do
+            if curl -fsS http://127.0.0.1:4173 >/dev/null; then echo "preview up"; exit 0; fi
+            sleep 2
+          done
+          echo "preview did not start" >&2
+          exit 1
 
       - name: Capture screenshots
         env:
-          DEMO_URL: ${{ inputs.demo_url }}
+          DEMO_URL: ${{ inputs.demo_url != '' && inputs.demo_url || 'http://127.0.0.1:4173' }}
         run: node scripts/capture-screenshots.mjs
+
+      - name: Generate narration (ElevenLabs, optional)
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          ELEVENLABS_VOICE_ID: ${{ vars.ELEVENLABS_VOICE_ID }}
+          ELEVENLABS_MODEL_ID: ${{ vars.ELEVENLABS_MODEL_ID }}
+        run: bash scripts/make-narration.sh
 
       - name: Build demo video
         run: node scripts/make-demo-video.mjs
+
+      - name: Stop local preview
+        if: ${{ always() && inputs.demo_url == '' }}
+        run: |
+          if [ -f /tmp/preview.pid ]; then kill $(cat /tmp/preview.pid) || true; fi
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4

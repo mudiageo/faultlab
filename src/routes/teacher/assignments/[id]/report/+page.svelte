@@ -171,7 +171,7 @@
 	.page {
 		display: grid;
 		gap: 1rem;
-		padding: 1.25rem 1rem 2.5rem;
+		padding: 0.25rem 0 2rem;
 		max-width: 1100px;
 		margin: 0 auto;
 		color: #173224;
@@ -185,7 +185,7 @@
 		padding: 1rem 1.1rem;
 		border-radius: 1rem;
 		border: 1px solid #cfe3d3;
-		background: linear-gradient(180deg, #f8fcf9 0%, #edf7f0 100%);
+
 	}
 
 	.hero-copy {

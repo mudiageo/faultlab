@@ -4,7 +4,6 @@
 	import { LabStore } from '#lib/circuit/labStore.svelte';
 	import { levels } from '#lib/levels/levels.ts';
 	import { flags } from '#lib/flags';
-	import { AGE_GATE_KEY, isAgeConfirmed } from '#lib/ai/ageGate.ts';
 	import { supportsWebGL } from '#lib/views/bench3d/capability.ts';
 	import { decodeChallenge, challengeFaultIndex } from '#lib/circuit/challenge.ts';
 	import { toPreset } from '#lib/circuit/builder.ts';
@@ -13,7 +12,6 @@
 	import { studentAssignment } from '#lib/student.remote.ts';
 	import SchematicView from '#lib/views/schematic/SchematicView.svelte';
 	import DiagnosisPanel from '#lib/views/schematic/DiagnosisPanel.svelte';
-	import AgeGate from '#lib/views/ai/AgeGate.svelte';
 	import AiPartnerPanel from '#lib/views/ai/AiPartnerPanel.svelte';
 	import LogicAnalyzer from '#lib/views/analyzer/LogicAnalyzer.svelte';
 	import OscilloscopePanel from '#lib/views/scope/OscilloscopePanel.svelte';
@@ -24,7 +22,6 @@
 	}>;
 
 	const store = new LabStore();
-	let ageConfirmed = $state(false);
 	let view = $state<'3d' | '2d'>('2d');
 	let force2d = $state(false);
 	let fallbackReason = $state('');
@@ -53,11 +50,6 @@
 	}
 
 	onMount(() => {
-		try {
-			ageConfirmed = isAgeConfirmed(localStorage.getItem(AGE_GATE_KEY));
-		} catch {
-			ageConfirmed = false;
-		}
 
 		const challengeToken = page.url.searchParams.get('challenge');
 		if (challengeToken) {
@@ -101,15 +93,6 @@
 
 
 
-	function confirmAge(): void {
-		try {
-			localStorage.setItem(AGE_GATE_KEY, '18+');
-		} catch {
-			// Storage is optional; the confirmation still applies for this session.
-		}
-		ageConfirmed = true;
-	}
-
 	function handleLevelChange(event: Event): void {
 		store.selectLevel((event.currentTarget as HTMLSelectElement).value);
 	}
@@ -136,25 +119,20 @@
 	<title>FaultLab — {view === '3d' ? '3D lab' : '2D lab'}</title>
 </svelte:head>
 
-<main class="app-shell">
-	<header class="hero">
-		<p class="eyebrow">Digital fault-finding lab</p>
-		<h1>FaultLab</h1>
-		<p class="lede">Probe the circuit, narrow the suspects, and diagnose the hidden fault.</p>
-		{#if flags.teacherMode}
-			<nav class="account-nav" aria-label="Account links">
-				<span class="account-nav-label">Class access</span>
-				<a class="account-link" href="/student">Student assignments</a>
-				<a class="account-link" href="/join">Join class</a>
-				<a class="account-link" href="/teacher/login">Teacher sign-in</a>
-			</nav>
-		{/if}
-		{#if flags.customBuilder}
-			<p class="builder-link-row">
-				<a class="account-link" href="/builder">Build a circuit</a>
-			</p>
-		{/if}
-	</header>
+<div class="page-wrap">
+	<section class="page-intro panel-card">
+		<div>
+			<p class="eyebrow">Digital & analog fault-finding lab</p>
+			<h1 class="page-h1">Probe. Narrow. Diagnose.</h1>
+			<p class="lede">Test circuits, log measurements, and find the hidden fault. The simulator decides correctness.</p>
+		</div>
+		<div class="intro-actions">
+			{#if flags.customBuilder}
+				<a class="chip-link" href="/builder">Build circuit</a>
+			{/if}
+			<a class="chip-link" href="/student">Assignments</a>
+		</div>
+	</section>
 
 	<section class="controls" aria-label="Lab controls">
 		{#if store.customPreset}
@@ -223,9 +201,6 @@
 		<p class="challenge-note" role="status">{challengeNotice}</p>
 	{/if}
 
-	{#if flags.aiPartner}
-		<AgeGate confirmed={ageConfirmed} onconfirm={confirmAge} />
-	{/if}
 
 	<div class="level-info">
 		<p class="progress-line">
@@ -313,7 +288,7 @@
 		<div class="workspace-side">
 			<DiagnosisPanel {store} />
 			{#if flags.aiPartner}
-				<AiPartnerPanel {store} enabled={ageConfirmed} />
+				<AiPartnerPanel {store} enabled={true} />
 			{/if}
 		</div>
 	</div>
@@ -322,21 +297,17 @@
 		<LogicAnalyzer {store} />
 	{/if}
 
-	{#if flags.analog}
+	{#if flags.analog || store.isAnalogCircuit}
 		<OscilloscopePanel {store} />
 	{/if}
-</main>
+</div>
 
 <style>
-	.app-shell {
-		min-height: 100vh;
-		padding: 1rem 1rem 2.5rem;
-		max-width: 78rem;
-		margin: 0 auto;
-		font-family: "IBM Plex Sans", "Aptos", system-ui, sans-serif;
-		color: #1c2a2f;
-	}
-	.hero { padding: 0.75rem 0 1rem; }
+	.page-intro{display:flex;justify-content:space-between;gap:1rem;align-items:flex-start;padding:1.25rem 1.25rem;}
+	.page-h1{margin:0;font-size:clamp(1.6rem,4vw,2.2rem);line-height:1.1;letter-spacing:-0.02em;color:#16312d;}
+	.intro-actions{display:flex;gap:.6rem;flex-wrap:wrap;}
+	.chip-link{display:inline-flex;align-items:center;min-height:2.25rem;padding:.45rem .85rem;border-radius:999px;background:#eef6f4;border:1px solid #d8e8e4;color:#1f4b46;text-decoration:none;font-size:.82rem;font-weight:700;}
+	.chip-link:hover{background:#e5f1ee;}
 	.eyebrow {
 		margin: 0 0 0.4rem;
 		font-size: 0.78rem;
@@ -459,7 +430,6 @@
 		font-size: 0.9rem;
 		line-height: 1.45;
 	}
-	.builder-link-row { margin: 0.35rem 0 0; }
 	.level-info {
 		margin-top: 0.9rem;
 		display: grid;
@@ -631,7 +601,6 @@
 		}
 	}
 	@media (max-width: 420px) {
-		.app-shell { padding: 0.75rem 0.75rem 2rem; }
 		.controls, .tutorial { padding: 0.85rem; }
 		.action-button { width: 100%; }
 		.control-actions { flex-direction: column; align-items: stretch; }

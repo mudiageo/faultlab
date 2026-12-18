@@ -205,7 +205,7 @@
 	<title>FaultLab — Custom circuit builder</title>
 </svelte:head>
 
-<main class="builder-shell">
+<div class="builder-shell page-wrap">
 	<header class="hero">
 		<p class="eyebrow">Custom circuit</p>
 		<h1>Custom circuit builder</h1>
@@ -407,7 +407,7 @@
 			<p class="muted">Circuit looks valid for saving or sharing.</p>
 		{/if}
 	</section>
-</main>
+</div>
 
 <style>
 	.builder-shell {

@@ -6,6 +6,8 @@ const shotsDir = path.resolve('docs/screenshots');
 const outDir = path.resolve('artifacts');
 fs.mkdirSync(outDir, { recursive: true });
 const out = path.join(outDir, 'faultlab-demo.mp4');
+const narration = path.join(outDir, 'narration.mp3');
+const hasNarration = fs.existsSync(narration);
 
 const images = fs.readdirSync(shotsDir)
   .filter((f) => /^\d+.*\.png$/i.test(f))
@@ -48,6 +50,18 @@ for (let i = 0; i < images.length; i++) {
 }
 
 const filterComplex = [...filters, ...chain].join(';');
-const args = ['-y', ...inputs, '-filter_complex', filterComplex, '-map', '[final]', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-r', String(fps), '-movflags', '+faststart', out];
+const args = ['-y', ...inputs];
+let fc = filterComplex;
+if (hasNarration) {
+  args.push('-i', narration);
+  const narIdx = inputs.filter(x => x === '-i').length; // narration input index
+  // actually narration is appended after all image/title inputs, so index = images.length + 1
+  const nIdx = images.length + 1;
+  fc = filterComplex + `;anullsrc=r=44100:cl=stereo[bed];[${nIdx}:a]apad,volume=1.0[nar];[bed][nar]amix=inputs=2:duration=first:dropout_transition=2[aout]`;
+  args.push('-filter_complex', fc, '-map', '[final]', '-map', '[aout]', '-c:a', 'aac', '-shortest');
+} else {
+  args.push('-filter_complex', fc, '-map', '[final]');
+}
+args.push('-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-r', String(fps), '-movflags', '+faststart', out);
 execFileSync('ffmpeg', args, { stdio: 'inherit' });
 console.log(`created ${out}`);
