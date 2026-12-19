@@ -19,10 +19,22 @@ const context = await browser.newContext({
   recordVideo: { dir: videoDir, size: { width: 1280, height: 720 } },
   colorScheme: 'light',
 });
+await context.addInitScript(() => {
+  try { localStorage.setItem('faultlab-age-confirmed', '18+'); } catch {}
+});
 const page = await context.newPage();
 page.setDefaultTimeout(15000);
 
+async function dismissAgeGate() {
+  const confirm = page.getByRole('button', { name: /I am 18\+|18 or older|confirm/i }).first();
+  if (await confirm.isVisible().catch(() => false)) {
+    await confirm.click().catch(() => {});
+    await sleep(350);
+  }
+}
+
 async function shot(name) {
+  await dismissAgeGate();
   await page.screenshot({ path: path.join(shotsDir, name), fullPage: false }).catch(() => {});
   console.log('screenshot', name);
 }
