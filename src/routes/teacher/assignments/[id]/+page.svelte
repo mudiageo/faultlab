@@ -2,8 +2,40 @@
 	import type { PageProps } from './$types';
 	import { wrongDiagnosisLabel } from '#lib/scoring/dashboard.ts';
 	import { flags } from '#lib/flags';
+	import { startLiveSession, stopLiveSession } from '#lib/teacher.remote.ts';
 
 	let { data }: PageProps = $props();
+	let liveBusy = $state(false);
+	let liveError = $state('');
+	let liveSession = $state<typeof data.liveSession>(null);
+	$effect(() => {
+		liveSession = data.liveSession;
+	});
+
+	async function handleStartLive() {
+		liveBusy = true;
+		liveError = '';
+		try {
+			liveSession = await startLiveSession({ assignmentId: data.assignment.id });
+		} catch (e) {
+			liveError = e instanceof Error ? e.message : 'Could not start live session.';
+		} finally {
+			liveBusy = false;
+		}
+	}
+
+	async function handleStopLive() {
+		liveBusy = true;
+		liveError = '';
+		try {
+			await stopLiveSession({ assignmentId: data.assignment.id });
+			liveSession = null;
+		} catch (e) {
+			liveError = e instanceof Error ? e.message : 'Could not stop live session.';
+		} finally {
+			liveBusy = false;
+		}
+	}
 
 	function formatDate(value: string | null): string {
 		if (!value) return 'Not completed';
@@ -58,6 +90,30 @@
 			<a class="action-link" href={`/teacher/assignments/${data.assignment.id}/export`} download>Download CSV</a>
 		</div>
 	</header>
+
+	{#if flags.liveChallenge}
+		<section class="panel" aria-labelledby="live-heading">
+			<div class="section-head">
+				<div>
+					<h2 id="live-heading">Live challenge</h2>
+					<p class="panel-copy">Start a live session for this assignment. Students join with the code on the student page. Projector view shows anonymised totals only.</p>
+				</div>
+				<div class="hero-actions">
+					{#if liveSession}
+						<button type="button" class="secondary-link live-btn" onclick={handleStopLive} disabled={liveBusy}>{liveBusy ? 'Stopping…' : 'End live session'}</button>
+					{:else}
+						<button type="button" class="action-link live-btn" onclick={handleStartLive} disabled={liveBusy}>{liveBusy ? 'Starting…' : 'Start live session'}</button>
+					{/if}
+				</div>
+			</div>
+			{#if liveError}<p class="status-error" role="alert">{liveError}</p>{/if}
+			{#if liveSession}
+				<p class="panel-copy">Active code: <strong class="live-code">{liveSession.code}</strong>. Students enter this on <a class="table-link" href="/student">/student</a>. Projector: <a class="table-link" href={`/teacher/assignments/${data.assignment.id}/projector`}>open projector view</a>.</p>
+			{:else}
+				<p class="panel-copy">No active live session.</p>
+			{/if}
+		</section>
+	{/if}
 
 	<section class="panel" aria-labelledby="summary-heading">
 		<h2 id="summary-heading">Summary</h2>
@@ -238,6 +294,10 @@
 		margin: 0 0.35rem;
 		color: #6a8a7a;
 	}
+	.section-head { display:flex; justify-content:space-between; gap:1rem; align-items:flex-start; flex-wrap:wrap; }
+	.live-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size:1.2rem; letter-spacing:0.08em; color:#173224; background:#eef7f1; padding:0.1rem 0.4rem; border-radius:0.4rem; }
+	.live-btn { cursor:pointer; font:inherit; }
+	.status-error { margin:0; color:#8a2f24; font-weight:600; }
 
 	.privacy-note {
 		font-size: 0.92rem;

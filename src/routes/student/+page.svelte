@@ -1,10 +1,30 @@
 <script lang="ts">
-	import { leaveStudentClass, studentAssignments, studentSession } from '#lib/student.remote.ts';
+	import { joinLiveSessionByCode, leaveStudentClass, studentAssignments, studentLiveSessionByCode, studentSession } from '#lib/student.remote.ts';
+	import { goto } from '$app/navigation';
 
 	let sessionPromise = $state(studentSession());
 	let assignmentsPromise = $state(studentAssignments());
 	let status = $state('');
 	let busy = $state(false);
+	let liveCode = $state('');
+	let liveBusy = $state(false);
+	let liveStatus = $state('');
+
+	async function handleJoinLive(event: SubmitEvent) {
+		event.preventDefault();
+		liveBusy = true;
+		liveStatus = '';
+		try {
+			const joined = await joinLiveSessionByCode({ code: liveCode.trim().toUpperCase() });
+			const session = await studentLiveSessionByCode({ code: joined.code });
+			if (!session) throw new Error('Live session not found.');
+			await goto(`/?assignment=${encodeURIComponent(session.assignmentId)}&live=${encodeURIComponent(session.id)}&liveCode=${encodeURIComponent(session.code)}`);
+		} catch (e) {
+			liveStatus = e instanceof Error ? e.message : 'Could not join live challenge.';
+		} finally {
+			liveBusy = false;
+		}
+	}
 
 	function refresh(): void {
 		sessionPromise = studentSession();
@@ -80,6 +100,19 @@
 					<button class="action danger" type="button" onclick={handleLeave} disabled={busy}>Leave class</button>
 					<a class="action secondary" href="/">Open lab</a>
 				</div>
+			</section>
+
+			<section class="panel" aria-labelledby="live-heading">
+				<h2 id="live-heading">Join live challenge</h2>
+				<p class="panel-copy">Enter the live code from your teacher to join the active challenge.</p>
+				<form class="live-form" onsubmit={handleJoinLive}>
+					<label class="live-label" for="live-code">Live code</label>
+					<div class="live-row">
+						<input id="live-code" class="live-input" bind:value={liveCode} maxlength={12} autocomplete="off" placeholder="e.g. ABC123" />
+						<button class="action primary" type="submit" disabled={liveBusy || !liveCode.trim()}>{liveBusy ? 'Joining…' : 'Join live challenge'}</button>
+					</div>
+				</form>
+				{#if liveStatus}<p class="status error" role="alert">{liveStatus}</p>{/if}
 			</section>
 
 			<section class="panel" aria-labelledby="assignments-heading">
@@ -257,6 +290,11 @@
 		color: #7a2c1d;
 	}
 
+	.live-form { display:grid; gap:0.5rem; }
+	.live-label { font-weight:700; color:#244233; }
+	.live-row { display:flex; gap:0.65rem; flex-wrap:wrap; align-items:end; }
+	.live-input { min-height:2.8rem; padding:0.65rem 0.8rem; border-radius:0.75rem; border:1px solid #8aa39a; font:inherit; min-width:12rem; text-transform:uppercase; letter-spacing:0.06em; }
+	.live-input:focus-visible,.action:focus-visible,.secondary-link:focus-visible { outline:3px solid #1f6a45; outline-offset:2px; }
 	.action:disabled {
 		opacity: 0.7;
 		cursor: progress;

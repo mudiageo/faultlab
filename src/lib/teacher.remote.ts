@@ -2,15 +2,19 @@ import { command, query, requested } from "$app/server";
 import { AI_API_KEY, AI_MODEL } from "$app/env/private";
 import { requireTeacher } from "#lib/server/auth.ts";
 import {
+  activeLiveSessionForAssignment,
   attemptForTeacher,
   createAssignment,
   createClass,
+  createLiveSession,
   deleteAssignment,
   deleteClass,
+  endLiveSession,
   feedbackForAttempt,
   listAssignments,
   listClasses,
   listStudents,
+  liveSessionAggregateForTeacher,
   markFeedbackSent,
   saveFeedbackDraft,
 } from "#lib/server/schoolData.ts";
@@ -145,3 +149,26 @@ export const sendAttemptFeedback = command(
     return saved;
   },
 );
+
+
+export const teacherLiveSession = query("unchecked", async ({ assignmentId }: { assignmentId: string }) => {
+  const teacher = await requireTeacher();
+  if (typeof assignmentId !== "string") throw new Error("Invalid assignment id");
+  return activeLiveSessionForAssignment(teacher.id, assignmentId);
+});
+
+export const startLiveSession = command("unchecked", async ({ assignmentId }: { assignmentId: unknown }) => {
+  const teacher = await requireTeacher();
+  if (typeof assignmentId !== "string") throw new Error("Invalid assignment id");
+  const session = await createLiveSession(teacher.id, assignmentId);
+  await requested(teacherLiveSession, 5).refreshAll();
+  return session;
+});
+
+export const stopLiveSession = command("unchecked", async ({ assignmentId }: { assignmentId: unknown }) => {
+  const teacher = await requireTeacher();
+  if (typeof assignmentId !== "string") throw new Error("Invalid assignment id");
+  await endLiveSession(teacher.id, assignmentId);
+  await requested(teacherLiveSession, 5).refreshAll();
+  return { ended: true };
+});

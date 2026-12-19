@@ -48,7 +48,25 @@
 
 	<p class="live-note" aria-live="polite">Updates every 3 seconds. Last update: {lastUpdated}</p>
 
-	<section class="stats" aria-label="Live class totals">
+	{#if data.live}
+		<section class="panel live-panel" aria-labelledby="live-session-heading">
+			<h2 id="live-session-heading">Live session</h2>
+			<p class="lede">Join code: <strong class="live-code">{data.live.code}</strong> <span class="sep">·</span> Students join at <strong>/student</strong> and enter this code.</p>
+			<div class="stats" aria-label="Live session totals">
+				<div class="stat"><p class="label">Joined</p><p class="value">{data.live.total}</p></div>
+				<div class="stat"><p class="label">Submitted</p><p class="value">{data.live.submitted}</p></div>
+				<div class="stat"><p class="label">Correct</p><p class="value">{data.live.correct}</p></div>
+				<div class="stat"><p class="label">Avg score</p><p class="value">{data.live.avgScore}</p></div>
+			</div>
+		</section>
+	{:else}
+		<section class="panel" aria-label="Live session">
+			<h2>Live session</h2>
+			<p class="empty">No active live session. Start one from the teacher assignment page.</p>
+		</section>
+	{/if}
+
+	<section class="stats" aria-label="Assignment totals">
 		<div class="stat"><p class="label">Attempts</p><p class="value">{data.stats.attempts}</p></div>
 		<div class="stat"><p class="label">Students participating</p><p class="value">{data.stats.uniqueStudents}</p></div>
 		<div class="stat"><p class="label">Average score</p><p class="value">{data.stats.averageScore}</p></div>

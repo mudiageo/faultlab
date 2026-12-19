@@ -3,6 +3,9 @@ import {
   assignmentsForClass,
   assignmentForStudent,
   joinClass,
+  joinLiveSession,
+  liveSessionForStudentByCode,
+  markLiveParticipantSubmitted,
   saveAttempt,
 } from "#lib/server/schoolData.ts";
 import { normalizeJoinCode, normalizeNickname } from "#lib/server/input.ts";
@@ -11,7 +14,7 @@ import {
   currentStudent,
   setStudentCookie,
 } from "#lib/server/studentAuth.ts";
-import { scoreFromEvents, validateAttemptEvents } from "./scoring/attemptLog.ts";
+import { attemptCorrect, scoreFromEvents, validateAttemptEvents } from "./scoring/attemptLog.ts";
 
 export const studentSession = query(async () => {
   const current = await currentStudent();
@@ -81,7 +84,7 @@ export const leaveStudentClass = command(async () => {
 
 export const submitStudentAttempt = command(
   "unchecked",
-  async ({ assignmentId, events }: { assignmentId: unknown; events: unknown }) => {
+  async ({ assignmentId, events, liveSessionId }: { assignmentId: unknown; events: unknown; liveSessionId?: unknown }) => {
     if (typeof assignmentId !== "string") throw new Error("Invalid assignment id");
     const current = await currentStudent();
     if (!current) throw new Error("Join a class before submitting an attempt");
@@ -95,7 +98,37 @@ export const submitStudentAttempt = command(
       events: log,
       score,
     });
+    if (typeof liveSessionId === "string" && liveSessionId) {
+      // best-effort; session/student ownership is constrained by assignment/class context above
+      const correct = attemptCorrect(log);
+      await markLiveParticipantSubmitted({ sessionId: liveSessionId, studentId: current.id, score, correct });
+    }
     await requested(studentAssignments, 1).refreshAll();
     return saved;
   },
 );
+
+export const studentLiveSessionByCode = query("unchecked", async ({ code }: { code: string }) => {
+  const current = await currentStudent();
+  if (!current) return null;
+  if (typeof code !== "string" || !code.trim()) return null;
+  const row = await liveSessionForStudentByCode(code, current.classId);
+  return {
+    id: row.id,
+    code: row.code,
+    status: row.status,
+    assignmentId: row.assignmentId,
+    title: row.title,
+    circuitId: row.circuitId,
+    settings: row.settings,
+    faults: row.faults,
+  };
+});
+
+export const joinLiveSessionByCode = command("unchecked", async ({ code }: { code: unknown }) => {
+  const current = await currentStudent();
+  if (!current) throw new Error("Join a class before joining a live challenge");
+  if (typeof code !== "string") throw new Error("Invalid live code");
+  return joinLiveSession({ code, studentId: current.id, classId: current.classId });
+});
+

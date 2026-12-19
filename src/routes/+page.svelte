@@ -66,13 +66,17 @@
 		}
 
 		const assignmentId = page.url.searchParams.get('assignment');
+		const liveSessionId = page.url.searchParams.get('live') ?? undefined;
+		const liveCode = page.url.searchParams.get('liveCode') ?? undefined;
 		if (assignmentId) {
 			void (async () => {
 				try {
 					const assignment = await studentAssignment({ assignmentId });
 					if (assignment) {
-						store.startAssignment(assignment);
-						challengeNotice = `Assignment loaded: ${assignment.title}. Complete it and your result will be submitted.`;
+						store.startAssignment({ ...assignment, liveSessionId, liveCode });
+						challengeNotice = liveCode
+							? `Live challenge ${liveCode} loaded: ${assignment.title}. Complete it and your result will be submitted.`
+							: `Assignment loaded: ${assignment.title}. Complete it and your result will be submitted.`;
 						void store.flushPendingSubmissions();
 					} else {
 						challengeNotice = 'Join your class to open this assignment.';

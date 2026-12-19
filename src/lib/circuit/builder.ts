@@ -191,6 +191,17 @@ export function renameBuilder(state: BuilderState, label: string): BuilderState 
   return { ...clone(state), label: clean };
 }
 
+export function moveComponent(state: BuilderState, componentId: string, pos: { x: number; y: number }): BuilderState {
+  const next: BuilderState = clone(state);
+  const component = next.circuit.components.find((entry) => entry.id === componentId);
+  if (!component) throw new Error("Component not found");
+  component.pos = {
+    x: Math.max(0, Math.round(pos.x)),
+    y: Math.max(0, Math.round(pos.y)),
+  };
+  return next;
+}
+
 /** Structural checks before save, share or run. Never reveals a hidden fault. */
 export function validateBuilderState(state: BuilderState): string[] {
   const errors: string[] = [];

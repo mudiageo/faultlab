@@ -103,6 +103,49 @@ export const feedback = pgTable("feedback", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
+/** A live challenge session started by a teacher for an assignment. */
+export const liveSession = pgTable(
+  "live_session",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    assignmentId: uuid("assignment_id")
+      .notNull()
+      .references(() => assignment.id, { onDelete: "cascade" }),
+    code: text("code").notNull().unique(),
+    status: text("status").$type<"active" | "ended">().notNull().default("active"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    endsAt: timestamp("ends_at"),
+  },
+  (table) => [
+    index("live_session_assignment_id_idx").on(table.assignmentId),
+    uniqueIndex("live_session_code_idx").on(table.code),
+  ],
+);
+
+/** Anonymised participant progress for a live session. No nicknames exposed. */
+export const liveParticipant = pgTable(
+  "live_participant",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => liveSession.id, { onDelete: "cascade" }),
+    studentId: uuid("student_id")
+      .notNull()
+      .references(() => student.id, { onDelete: "cascade" }),
+    status: text("status").$type<"joined" | "submitted">().notNull().default("joined"),
+    score: integer("score"),
+    correct: integer("correct"), // 0/1 for simple aggregate display
+    joinedAt: timestamp("joined_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("live_participant_session_id_idx").on(table.sessionId),
+    index("live_participant_student_id_idx").on(table.studentId),
+    uniqueIndex("live_participant_session_student_idx").on(table.sessionId, table.studentId),
+  ],
+);
+
 export const teacherRelations = relations(teacher, ({ one, many }) => ({
   user: one(user, { fields: [teacher.userId], references: [user.id] }),
   classes: many(classroom),
@@ -122,6 +165,17 @@ export const studentRelations = relations(student, ({ one, many }) => ({
 export const assignmentRelations = relations(assignment, ({ one, many }) => ({
   classroom: one(classroom, { fields: [assignment.classId], references: [classroom.id] }),
   attempts: many(attempt),
+  liveSessions: many(liveSession),
+}));
+
+export const liveSessionRelations = relations(liveSession, ({ one, many }) => ({
+  assignment: one(assignment, { fields: [liveSession.assignmentId], references: [assignment.id] }),
+  participants: many(liveParticipant),
+}));
+
+export const liveParticipantRelations = relations(liveParticipant, ({ one }) => ({
+  session: one(liveSession, { fields: [liveParticipant.sessionId], references: [liveSession.id] }),
+  student: one(student, { fields: [liveParticipant.studentId], references: [student.id] }),
 }));
 
 export const attemptRelations = relations(attempt, ({ one }) => ({

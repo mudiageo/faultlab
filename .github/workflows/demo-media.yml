@@ -7,6 +7,11 @@ on:
         description: 'Deployed demo base URL (leave empty to use local preview build)'
         required: false
         type: string
+      record_video:
+        description: 'Record a real Playwright video (true/false)'
+        required: false
+        default: 'true'
+        type: string
 
 jobs:
   capture:
@@ -50,10 +55,10 @@ jobs:
           echo "preview did not start" >&2
           exit 1
 
-      - name: Capture screenshots
+      - name: Record demo (video + screenshots)
         env:
           DEMO_URL: ${{ inputs.demo_url != '' && inputs.demo_url || 'http://127.0.0.1:4173' }}
-        run: node scripts/capture-screenshots.mjs
+        run: node scripts/record-demo.mjs
 
       - name: Generate narration (ElevenLabs, optional)
         env:
@@ -62,8 +67,8 @@ jobs:
           ELEVENLABS_MODEL_ID: ${{ vars.ELEVENLABS_MODEL_ID }}
         run: bash scripts/make-narration.sh
 
-      - name: Build demo video
-        run: node scripts/make-demo-video.mjs
+      - name: Build polished demo video
+        run: bash scripts/make-demo-video.sh
 
       - name: Stop local preview
         if: ${{ always() && inputs.demo_url == '' }}
@@ -77,15 +82,18 @@ jobs:
           path: |
             docs/screenshots/*.png
             artifacts/faultlab-demo.mp4
+            artifacts/demo-recording.webm
+            artifacts/narration.mp3
 
       - name: Commit screenshots/video back to repo
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git pull --rebase origin main || true
           git add docs/screenshots/*.png artifacts/faultlab-demo.mp4 || true
           if git diff --staged --quiet; then
             echo "No media changes to commit"
           else
-            git commit -m "T19: add demo screenshots and video"
+            git commit -m "T19: update demo screenshots and video"
             git push
           fi

@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { error } from "@sveltejs/kit";
 import { db } from "#lib/server/db/index.ts";
 import {
@@ -6,6 +6,8 @@ import {
   attempt,
   classroom,
   feedback,
+  liveParticipant,
+  liveSession,
   student,
 } from "#lib/server/db/school.schema.ts";
 import {
@@ -253,6 +255,106 @@ export async function attemptForTeacher(teacherId: string, attemptId: string) {
   return rows[0]!;
 }
 
+
+function newLiveCode(): string {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let code = "";
+  for (let i = 0; i < 6; i += 1) code += alphabet[Math.floor(Math.random() * alphabet.length)]!;
+  return code;
+}
+
+export async function createLiveSession(teacherId: string, assignmentId: string) {
+  await assignmentForTeacher(teacherId, assignmentId);
+  // end previous active sessions for this assignment to keep one active session simple
+  await database()
+    .update(liveSession)
+    .set({ status: "ended", endsAt: new Date() })
+    .where(and(eq(liveSession.assignmentId, assignmentId), eq(liveSession.status, "active")));
+  for (let i = 0; i < 8; i += 1) {
+    const rows = await database()
+      .insert(liveSession)
+      .values({ assignmentId, code: newLiveCode(), status: "active" })
+      .onConflictDoNothing()
+      .returning({ id: liveSession.id, code: liveSession.code, assignmentId: liveSession.assignmentId, status: liveSession.status, createdAt: liveSession.createdAt });
+    if (rows[0]) return rows[0];
+  }
+  error(500, "Could not create a unique live session code");
+}
+
+export async function activeLiveSessionForAssignment(teacherId: string, assignmentId: string) {
+  await assignmentForTeacher(teacherId, assignmentId);
+  const rows = await database()
+    .select({ id: liveSession.id, code: liveSession.code, status: liveSession.status, createdAt: liveSession.createdAt })
+    .from(liveSession)
+    .where(and(eq(liveSession.assignmentId, assignmentId), eq(liveSession.status, "active")))
+    .orderBy(desc(liveSession.createdAt))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+export async function endLiveSession(teacherId: string, assignmentId: string) {
+  await assignmentForTeacher(teacherId, assignmentId);
+  await database()
+    .update(liveSession)
+    .set({ status: "ended", endsAt: new Date() })
+    .where(and(eq(liveSession.assignmentId, assignmentId), eq(liveSession.status, "active")));
+}
+
+export async function liveSessionForStudentByCode(code: string, studentClassId: string) {
+  const normalized = code.trim().toUpperCase();
+  const rows = await database()
+    .select({
+      id: liveSession.id,
+      code: liveSession.code,
+      status: liveSession.status,
+      assignmentId: liveSession.assignmentId,
+      title: assignment.title,
+      circuitId: assignment.circuitId,
+      settings: assignment.settings,
+      faults: assignment.faults,
+      classId: assignment.classId,
+    })
+    .from(liveSession)
+    .innerJoin(assignment, eq(liveSession.assignmentId, assignment.id))
+    .where(and(eq(liveSession.code, normalized), eq(liveSession.status, "active")))
+    .limit(1);
+  const row = rows[0];
+  if (!row || row.classId !== studentClassId) error(404, "Live session not found");
+  return row;
+}
+
+export async function joinLiveSession(input: { code: string; studentId: string; classId: string }) {
+  const session = await liveSessionForStudentByCode(input.code, input.classId);
+  await database()
+    .insert(liveParticipant)
+    .values({ sessionId: session.id, studentId: input.studentId, status: "joined" })
+    .onConflictDoNothing();
+  return { sessionId: session.id, assignmentId: session.assignmentId, code: session.code };
+}
+
+export async function markLiveParticipantSubmitted(input: { sessionId: string; studentId: string; score: number; correct: boolean }) {
+  await database()
+    .update(liveParticipant)
+    .set({ status: "submitted", score: input.score, correct: input.correct ? 1 : 0, updatedAt: new Date() })
+    .where(and(eq(liveParticipant.sessionId, input.sessionId), eq(liveParticipant.studentId, input.studentId)));
+}
+
+export async function liveSessionAggregateForTeacher(teacherId: string, assignmentId: string) {
+  await assignmentForTeacher(teacherId, assignmentId);
+  const session = await activeLiveSessionForAssignment(teacherId, assignmentId);
+  if (!session) return null;
+  const rows = await database()
+    .select({
+      total: sql<number>`count(*)::int`,
+      submitted: sql<number>`count(*) filter (where ${liveParticipant.status} = 'submitted')::int`,
+      correct: sql<number>`coalesce(sum(case when ${liveParticipant.correct} = 1 then 1 else 0 end),0)::int`,
+      avgScore: sql<number>`coalesce(round(avg(${liveParticipant.score}))::int,0)`,
+    })
+    .from(liveParticipant)
+    .where(eq(liveParticipant.sessionId, session.id));
+  const agg = rows[0] ?? { total: 0, submitted: 0, correct: 0, avgScore: 0 };
+  return { session, aggregate: agg };
+}
 export async function feedbackForAttempt(teacherId: string, attemptId: string) {
   await attemptForTeacher(teacherId, attemptId);
   const rows = await database()

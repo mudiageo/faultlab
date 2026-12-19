@@ -70,7 +70,7 @@ export class LabStore {
 	customPreset = $state<CircuitPreset | null>(null);
 	customFaultIndex = $state(0);
 	customPrompt = $state('Custom circuit: probe the outputs and diagnose the hidden fault.');
-	activeAssignment = $state<{ id: string; title: string; circuitId: string; settings: AssignmentSettings } | null>(null);
+	activeAssignment = $state<{ id: string; title: string; circuitId: string; settings: AssignmentSettings; liveSessionId?: string; liveCode?: string } | null>(null);
 	assignmentSubmitted = $state(false);
 	assignmentSubmitError = $state('');
 	attempt = $state<LabAttempt>(
@@ -202,7 +202,7 @@ export class LabStore {
 	}
 
 	/** Run a teacher assignment in the lab. Hidden fault is chosen deterministically server-compatible. */
-	startAssignment(input: { id: string; title: string; circuitId: string; settings: AssignmentSettings; faults?: Array<{ kind: Fault['kind']; target?: string }> }, attemptNumber = 1): void {
+	startAssignment(input: { id: string; title: string; circuitId: string; settings: AssignmentSettings; faults?: Array<{ kind: Fault['kind']; target?: string }>; liveSessionId?: string; liveCode?: string }, attemptNumber = 1): void {
 		const preset = allCircuitPresets.find((entry) => entry.id === input.circuitId);
 		if (!preset) throw new Error('Assignment circuit is not available');
 		const candidates = observablePresetFaults(preset);
@@ -213,7 +213,7 @@ export class LabStore {
 		if (usable.length === 0) throw new Error('Assignment circuit has no observable faults');
 		const chosen = usable[selectFaultIndex(usable.length, input.id, attemptNumber)]!;
 		const faultIndex = Math.max(0, candidates.findIndex((fault) => fault.kind === chosen.kind && fault.target === chosen.target && (fault.params?.to ?? '') === (chosen.params?.to ?? '')));
-		this.activeAssignment = { id: input.id, title: input.title, circuitId: input.circuitId, settings: input.settings };
+		this.activeAssignment = { id: input.id, title: input.title, circuitId: input.circuitId, settings: input.settings, liveSessionId: input.liveSessionId, liveCode: input.liveCode };
 		this.assignmentSubmitted = false;
 		this.assignmentSubmitError = '';
 		this.customPreset = preset;
@@ -382,6 +382,7 @@ export class LabStore {
 			await submitStudentAttempt({
 				assignmentId: this.activeAssignment.id,
 				events: this.attempt.eventLog(),
+				liveSessionId: this.activeAssignment.liveSessionId,
 			});
 			this.assignmentSubmitted = true;
 			this.attempt.message += ' Result submitted to your teacher.';

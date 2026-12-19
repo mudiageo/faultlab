@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 import { getTableConfig } from "drizzle-orm/pg-core";
-import { assignment, attempt, classroom, feedback, student, teacher } from "./schema";
+import { assignment, attempt, classroom, feedback, liveParticipant, liveSession, student, teacher } from "./schema";
 
 describe("school schema", () => {
   it("cascades class deletion to all dependent data", () => {
-    for (const table of [classroom, student, assignment, attempt, feedback]) {
+    for (const table of [classroom, student, assignment, attempt, feedback, liveSession, liveParticipant]) {
       const foreignKeys = getTableConfig(table).foreignKeys;
       expect(foreignKeys.length, `${getTableConfig(table).name} has no foreign key`).toBeGreaterThan(0);
       expect(

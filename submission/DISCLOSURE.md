@@ -8,5 +8,6 @@
 - Analog engine: custom pure-TypeScript modified nodal analysis solver in `src/lib/sim/analog`; no ngspice, eecircuit-engine or other SPICE library was added
 - Teacher access: Better Auth email/password with a `TEACHER_EMAILS` allowlist; student join uses nickname-only tokens. No external account or paid service was created locally.
 - Services and hosting: GitHub repository only so far; production host not selected (adapter-auto warns locally)
+- Demo media workflow (manual GitHub Actions): Playwright Chromium recording script (`scripts/record-demo.mjs`), ffmpeg composition (`scripts/make-demo-video.sh`), and optional ElevenLabs text-to-speech narration (`scripts/make-narration.sh`) when `ELEVENLABS_API_KEY` is provided as a secret/env; no narration generated locally.
 - 3D models, icons, sounds: none added yet
 - What I did myself and can explain: product/spec decisions, feature selection, local testing/validation, and review of all generated code/changes

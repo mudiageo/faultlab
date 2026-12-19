@@ -4,6 +4,7 @@
 		addComponent,
 		deserializeBuilderState,
 		emptyBuilderState,
+		moveComponent,
 		removeComponent,
 		removeWire,
 		renameBuilder,
@@ -38,6 +39,9 @@
 	let challengeUrl = $state('');
 	let fromPin = $state('');
 	let toPin = $state('');
+	let draggingId = $state<string | null>(null);
+	let dragOffset = $state({ x: 0, y: 0 });
+	let canvasEl = $state<HTMLDivElement | null>(null);
 
 	const validationErrors = $derived(validateBuilderState(builder));
 	const pinOptions = $derived(
@@ -105,6 +109,86 @@
 
 	function handleRemoveComponent(id: string): void {
 		handleAction(() => removeComponent(builder, id), `Removed ${id}.`);
+	}
+
+	function componentAt(id: string) {
+		return builder.circuit.components.find((component) => component.id === id) ?? null;
+	}
+
+	function handleCanvasDrop(event: DragEvent): void {
+		event.preventDefault();
+		const type = event.dataTransfer?.getData('application/faultlab-component') as BuilderComponentType | undefined;
+		if (!type || !canvasEl) return;
+		const rect = canvasEl.getBoundingClientRect();
+		const x = Math.max(0, event.clientX - rect.left - 50);
+		const y = Math.max(0, event.clientY - rect.top - 24);
+		try {
+			pushHistory();
+			let next = addComponent(builder, type);
+			const added = next.circuit.components[next.circuit.components.length - 1];
+			if (added) next = moveComponent(next, added.id, { x, y });
+			builder = next;
+			status = `Added ${type}.`;
+			errorMessage = '';
+			challengeUrl = '';
+		} catch (error) {
+			errorMessage = error instanceof Error ? error.message : 'Could not add component.';
+		}
+	}
+
+	function handlePaletteDragStart(event: DragEvent, type: BuilderComponentType): void {
+		event.dataTransfer?.setData('application/faultlab-component', type);
+		if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy';
+	}
+
+	function startDrag(event: PointerEvent, id: string): void {
+		const component = componentAt(id);
+		if (!component || !canvasEl) return;
+		const rect = canvasEl.getBoundingClientRect();
+		draggingId = id;
+		dragOffset = {
+			x: event.clientX - rect.left - component.pos.x,
+			y: event.clientY - rect.top - component.pos.y
+		};
+		(event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+	}
+
+	function onDragMove(event: PointerEvent): void {
+		if (!draggingId || !canvasEl) return;
+		const rect = canvasEl.getBoundingClientRect();
+		const x = event.clientX - rect.left - dragOffset.x;
+		const y = event.clientY - rect.top - dragOffset.y;
+		try {
+			builder = moveComponent(builder, draggingId, { x, y });
+		} catch {
+			// ignore invalid drag
+		}
+	}
+
+	function endDrag(): void {
+		draggingId = null;
+	}
+
+	function pinLabel(ref: string): string {
+		return ref.replace('.', ' · ');
+	}
+
+	function handlePinClick(ref: string): void {
+		clearMessages();
+		if (!fromPin) {
+			fromPin = ref;
+			status = `Selected ${ref}. Choose a second pin to connect.`;
+			return;
+		}
+		if (fromPin === ref) {
+			fromPin = '';
+			status = 'Pin selection cleared.';
+			return;
+		}
+		toPin = ref;
+		handleConnect();
+		fromPin = '';
+		toPin = '';
 	}
 
 	function handleConnect(): void {
@@ -236,22 +320,97 @@
 		<h2 id="add-heading">Add components</h2>
 		<div class="button-row">
 			{#each componentTypes as item (item.type)}
-				<button type="button" class="action-button" onclick={() => handleAdd(item.type)}>
+				<button
+					type="button"
+					class="action-button palette-item"
+					draggable="true"
+					data-palette-type={item.type}
+					ondragstart={(event) => handlePaletteDragStart(event, item.type)}
+					onclick={() => handleAdd(item.type)}
+				>
 					Add {item.label}
 				</button>
 			{/each}
 		</div>
 	</section>
 
-	<section class="panel" aria-labelledby="components-heading">
+	<section class="panel" aria-labelledby="canvas-heading">
 		<div class="section-head">
-			<h2 id="components-heading">Components</h2>
+			<div>
+				<h2 id="canvas-heading">Canvas</h2>
+				<p class="muted canvas-hint">Drag components from the palette onto the canvas. Drag placed components to arrange them. Click a pin, then another pin, to wire them.</p>
+			</div>
 			<div class="button-row">
-				<button type="button" class="action-button" onclick={handleUndo} disabled={history.length === 0}>
-					Undo
-				</button>
+				<button type="button" class="action-button" onclick={handleUndo} disabled={history.length === 0}>Undo</button>
 				<button type="button" class="action-button" onclick={handleReset}>Reset</button>
 			</div>
+		</div>
+		<div
+			class="builder-canvas"
+			data-builder-canvas
+			bind:this={canvasEl}
+			role="application"
+			aria-label="Circuit builder canvas"
+			ondragover={(e) => e.preventDefault()}
+			ondrop={handleCanvasDrop}
+			onpointermove={onDragMove}
+			onpointerup={endDrag}
+			onpointerleave={endDrag}
+		>
+			<svg class="wire-layer" aria-hidden="true">
+				{#each builder.circuit.nets as net (net.id)}
+					{#each net.pins.slice(1) as pinRef, i (`${net.id}-${i}-${pinRef}`)}
+						{@const aRef = net.pins[0]}
+						{@const aComp = builder.circuit.components.find((c) => aRef.startsWith(c.id + '.'))}
+						{@const bComp = builder.circuit.components.find((c) => pinRef.startsWith(c.id + '.'))}
+						{@const aPin = aComp?.pins.find((p) => `${aComp.id}.${p.id}` === aRef)}
+						{@const bPin = bComp?.pins.find((p) => `${bComp.id}.${p.id}` === pinRef)}
+						{#if aComp && bComp && aPin && bPin}
+							{@const aIndex = aComp.pins.indexOf(aPin)}
+							{@const bIndex = bComp.pins.indexOf(bPin)}
+							{@const ax = aComp.pos.x + (aPin.dir === 'out' ? 120 : 0)}
+							{@const ay = aComp.pos.y + 28 + aIndex * 20}
+							{@const bx = bComp.pos.x + (bPin.dir === 'out' ? 120 : 0)}
+							{@const by = bComp.pos.y + 28 + bIndex * 20}
+							<line x1={ax} y1={ay} x2={bx} y2={by} class="wire-line" />
+						{/if}
+					{/each}
+				{/each}
+			</svg>
+
+			{#each builder.circuit.components as component (component.id)}
+				<div class="canvas-node" style={`left:${component.pos.x}px;top:${component.pos.y}px;`} data-component-id={component.id}>
+					<button type="button" class="canvas-node-head" onpointerdown={(e) => startDrag(e, component.id)} aria-label={`Move ${component.id}`}>
+						<span class="canvas-node-title">{component.label}</span>
+						<span class="canvas-node-type">{component.type}</span>
+					</button>
+					<div class="canvas-pins">
+						{#each component.pins as pin (pin.id)}
+							{@const ref = `${component.id}.${pin.id}`}
+							<button
+								type="button"
+								class={['pin-btn', pin.dir === 'out' ? 'pin-out' : 'pin-in', fromPin === ref ? 'pin-selected' : ''].join(' ')}
+								onclick={() => handlePinClick(ref)}
+								aria-label={`Pin ${ref} ${pin.dir}`}
+								title={ref}
+							>
+								<span class="pin-dot" aria-hidden="true"></span>
+								<span class="pin-name">{pin.id}</span>
+							</button>
+						{/each}
+					</div>
+					<button type="button" class="node-delete" onclick={() => handleRemoveComponent(component.id)} aria-label={`Delete ${component.id}`}>×</button>
+				</div>
+			{/each}
+		</div>
+		{#if fromPin}
+			<p class="status" role="status">Selected pin: <strong>{fromPin}</strong>. Click another pin to connect.</p>
+		{/if}
+	</section>
+
+	<section class="panel" aria-labelledby="components-heading">
+		<div class="section-head">
+			<h2 id="components-heading">Components (list)</h2>
 		</div>
 		{#if builder.circuit.components.length === 0}
 			<p class="muted">No components yet.</p>
@@ -263,6 +422,7 @@
 							<strong>{component.id}</strong>
 							<span class="meta">{component.type}</span>
 							<span class="meta">{component.label}</span>
+							<span class="meta">x:{component.pos.x} y:{component.pos.y}</span>
 						</div>
 						<button
 							type="button"
@@ -606,10 +766,30 @@
 		padding-left: 1.2rem;
 		line-height: 1.5;
 	}
+	.canvas-hint { margin-top: 0.25rem; font-size: 0.9rem; }
+	.builder-canvas { position: relative; min-height: 420px; border: 1px solid #c8d8d2; border-radius: 0.8rem; background: linear-gradient(90deg, rgba(22,74,68,0.04) 1px, transparent 1px), linear-gradient(rgba(22,74,68,0.04) 1px, transparent 1px), #fbfefd; background-size: 24px 24px; overflow: auto; touch-action: none; }
+	.wire-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+	.wire-line { stroke: #2f7d72; stroke-width: 2.5; stroke-linecap: round; opacity: 0.85; }
+	.canvas-node { position: absolute; width: 120px; background: #fff; border: 1px solid #9bb5ac; border-radius: 0.75rem; box-shadow: 0 4px 10px rgba(23,51,48,0.06); padding: 0.45rem 0.45rem 0.55rem; user-select: none; }
+	.canvas-node-head { display:flex; justify-content:space-between; gap:0.35rem; align-items:baseline; padding:0.15rem 0.1rem 0.35rem; border:0; border-bottom:1px solid #e3ece8; margin-bottom:0.35rem; cursor:grab; touch-action:none; width:100%; background:transparent; font:inherit; text-align:left; }
+	.canvas-node-head:active { cursor: grabbing; }
+	.canvas-node-title { font-size:0.86rem; font-weight:700; color:#173330; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+	.canvas-node-type { font-size:0.72rem; color:#56706a; text-transform:uppercase; }
+	.canvas-pins { display:grid; gap:0.25rem; }
+	.pin-btn { min-height:1.75rem; display:inline-flex; align-items:center; gap:0.35rem; padding:0.15rem 0.25rem; border:1px solid transparent; border-radius:0.45rem; background:transparent; color:#24423d; font:inherit; font-size:0.76rem; cursor:pointer; }
+	.pin-btn:hover { background:#f0f7f5; border-color:#cfe0da; }
+	.pin-btn:focus-visible,.node-delete:focus-visible { outline:3px solid #0f766e; outline-offset:1px; }
+	.pin-in { justify-content:flex-start; } .pin-out { justify-content:flex-end; flex-direction:row-reverse; }
+	.pin-dot { width:10px; height:10px; border-radius:999px; background:#7ea59a; border:2px solid #fff; box-shadow:0 0 0 1px #5f8a7f; flex:none; }
+	.pin-out .pin-dot { background:#2f8f7f; box-shadow:0 0 0 1px #1f6a5f; }
+	.pin-selected { background:#e8f6f2; border-color:#4f9e90; }
+	.pin-selected .pin-dot { background:#f59e0b; box-shadow:0 0 0 2px #b45309; }
+	.node-delete { position:absolute; top:0.2rem; right:0.25rem; width:1.5rem; height:1.5rem; border:0; border-radius:0.4rem; background:transparent; color:#7a4a44; font-size:1rem; line-height:1; cursor:pointer; }
+	.node-delete:hover { background:#fff1ef; }
+	.palette-item[draggable="true"] { cursor: grab; }
 	@media (min-width: 48rem) {
-		.wire-grid {
-			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-		}
+		.wire-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+		.builder-canvas { min-height: 520px; }
 	}
 	@media (max-width: 30rem) {
 		.builder-shell { padding: 0.75rem 0.75rem 2rem; }
